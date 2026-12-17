@@ -35,11 +35,10 @@ function Header() {
         <Text style={[styles.wordmark, { color: c.ink2 }]} accessibilityLabel={APP_NAME}>
           {APP_NAME_DEVANAGARI}
         </Text>
-        {/* shortcut: the gear opens the Design Gallery until Settings exists (M2) */}
         <PressableScale
           hitSlop={12}
           accessibilityLabel={strings.today.settings}
-          onPress={() => router.push('/gallery')}
+          onPress={() => router.push('/settings')}
         >
           <GearSix size={22} weight="bold" color={c.ink} />
         </PressableScale>

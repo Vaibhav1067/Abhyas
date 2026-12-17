@@ -40,7 +40,8 @@
         }
       ],
       "./plugins/with-short-cxx-path",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

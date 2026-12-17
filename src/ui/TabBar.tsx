@@ -16,11 +16,13 @@ import { motion } from '@/theme/tokens';
 
 import { PressableScale } from './PressableScale';
 
-export const TABS: {
+export type TabSpec = {
   key: 'index' | 'train' | 'fuel' | 'code' | 'plan';
   label: string;
   icon: Icon;
-}[] = [
+};
+
+export const TABS: TabSpec[] = [
   { key: 'index', label: strings.tabs.today, icon: House },
   { key: 'train', label: strings.tabs.train, icon: Barbell },
   { key: 'fuel', label: strings.tabs.fuel, icon: ForkKnife },
@@ -76,14 +78,19 @@ function Tab({
   );
 }
 
-type Props = { active: number; onSelect: (index: number) => void };
+type Props = {
+  active: number;
+  onSelect: (index: number) => void;
+  /** the visible tabs (hidden modules drop out); all by default */
+  tabs?: TabSpec[];
+};
 
 /** Floating bento bar: an ink tile in Paper, a grey tile in Night. Icon-only, bold Phosphor. */
-export function TabBarView({ active, onSelect }: Props) {
+export function TabBarView({ active, onSelect, tabs = TABS }: Props) {
   const { c } = useTheme();
   return (
     <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: c.bar }]}>
-      {TABS.map((t, i) => (
+      {tabs.map((t, i) => (
         <Tab
           key={t.key}
           label={t.label}

@@ -4,11 +4,14 @@ export type ThemePref = 'paper' | 'night' | 'system';
 
 type UiState = {
   themePref: ThemePref;
+  /** false until the stored theme has been applied once; the splash stays up until then */
+  themeLoaded: boolean;
   setThemePref: (pref: ThemePref) => void;
 };
 
-// shortcut: theme preference is in-memory only; persist it with the settings table in M2.
+// Mirror of the `theme` setting (the DB is the source of truth; the root layout syncs it in).
 export const useUiStore = create<UiState>((set) => ({
   themePref: 'system',
-  setThemePref: (themePref) => set({ themePref }),
+  themeLoaded: false,
+  setThemePref: (themePref) => set({ themePref, themeLoaded: true }),
 }));

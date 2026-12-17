@@ -3,10 +3,13 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { LogBox, StyleSheet, View } from 'react-native';
+import { AppState, LogBox, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useDatabase } from '@/db/client';
+import { ensureTodayTargets, useSettings } from '@/features/settings/repo';
+import { runAutoBackup } from '@/services/backup';
+import { useUiStore } from '@/store/ui';
 import { strings } from '@/strings';
 import { fontAssets } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -16,11 +19,48 @@ SplashScreen.preventAutoHideAsync();
 // @gorhom/bottom-sheet 5.2 passes web-only dependency arrays to Reanimated hooks; harmless on native
 LogBox.ignoreLogs(['[Reanimated] Dependencies should only be used on the web']);
 
+/** Snapshot today's goals on open and whenever the app returns (it may have crossed midnight). */
+function useTodayTargets() {
+  useEffect(() => {
+    ensureTodayTargets();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && ensureTodayTargets());
+    return () => sub.remove();
+  }, []);
+}
+
 function Root() {
   const { c } = useTheme();
+  const { settings, loaded } = useSettings();
+  const setThemePref = useUiStore((s) => s.setThemePref);
+  const themeLoaded = useUiStore((s) => s.themeLoaded);
+  useTodayTargets();
+  useEffect(() => {
+    if (loaded) setThemePref(settings.theme);
+  }, [loaded, settings.theme, setThemePref]);
+  // keep the splash up until the stored theme is applied, so a Night user never sees Paper flash
+  const ready = loaded && themeLoaded;
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
+  const { autoBackup, lastAutoBackupAt, onboarded } = settings;
+  useEffect(() => {
+    if (loaded) void runAutoBackup({ autoBackup, lastAutoBackupAt, onboarded });
+  }, [loaded, autoBackup, lastAutoBackupAt, onboarded]);
+  if (!ready) return null;
+
   return (
     <BottomSheetModalProvider>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+        {/* first run: onboarding only; afterwards it is gone (Reset all data brings it back) */}
+        <Stack.Protected guard={settings.onboarded}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="settings" />
+          <Stack.Screen name="gallery" />
+        </Stack.Protected>
+        <Stack.Protected guard={!settings.onboarded}>
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+      </Stack>
     </BottomSheetModalProvider>
   );
 }
@@ -44,9 +84,10 @@ export default function RootLayout() {
   const db = useDatabase();
   const fontsDone = loaded || !!error;
   const dbDone = db.ready || !!db.error;
+  // on success Root hides the splash once settings and theme are in; on a DB error it is ours to hide
   useEffect(() => {
-    if (fontsDone && dbDone) SplashScreen.hideAsync();
-  }, [fontsDone, dbDone]);
+    if (fontsDone && db.error) void SplashScreen.hideAsync();
+  }, [fontsDone, db.error]);
   if (!fontsDone || !dbDone) return null;
 
   return (

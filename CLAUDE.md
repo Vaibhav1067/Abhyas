@@ -80,7 +80,7 @@ fixes → main session commits, ticks the checklist, tells the user what to test
 ## Milestone checklist
 - [x] 0. Plan, SPEC.md, CLAUDE.md, agents
 - [x] 1. Foundation & design system (STOP for screenshots after gallery + Today mock), then DB client/schema/migrations/seed runner, lint/jest
-- [ ] 2. Onboarding + Settings + profile/goals + backup export/import
+- [x] 2. Onboarding + Settings + profile/goals + backup export/import
 - [ ] 3. Fuel
 - [ ] 4. Train (incl. My Split)
 - [ ] 5. Code (+ placement prep, optional LeetCode sync)

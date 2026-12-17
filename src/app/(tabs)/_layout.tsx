@@ -3,6 +3,8 @@ import { Tabs } from 'expo-router/tabs';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { tabVisible } from '@/domain/settings';
+import { useSettings } from '@/features/settings/repo';
 import { useTheme } from '@/theme/ThemeProvider';
 import { bento } from '@/theme/tokens';
 import { TAB_BAR_GAP, TABS, TabBarView } from '@/ui/TabBar';
@@ -13,11 +15,11 @@ const HREF = { index: '/', train: '/train', fuel: '/fuel', code: '/code', plan: 
 export default function TabsLayout() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const { settings } = useSettings();
+  const tabs = TABS.filter((t) => tabVisible(t.key, settings.modules));
   const current = usePathname().split('/')[1] || 'index';
-  const active = Math.max(
-    0,
-    TABS.findIndex((t) => t.key === current),
-  );
+  // -1 (the current tab's module was just hidden) highlights nothing rather than a wrong tab
+  const active = tabs.findIndex((t) => t.key === current);
 
   return (
     <View style={styles.fill}>
@@ -30,7 +32,11 @@ export default function TabsLayout() {
         ))}
       </Tabs>
       <View style={[styles.bar, { bottom: insets.bottom + TAB_BAR_GAP }]} pointerEvents="box-none">
-        <TabBarView active={active} onSelect={(i) => router.navigate(HREF[TABS[i].key])} />
+        <TabBarView
+          tabs={tabs}
+          active={active}
+          onSelect={(i) => router.navigate(HREF[tabs[i].key])}
+        />
       </View>
     </View>
   );

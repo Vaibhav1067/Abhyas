@@ -43,18 +43,21 @@ export function DotNumber({ value, size = 40, color = 'ink', accessibilityLabel 
       {chars.map((ch, i) => {
         // key from the right so the ones column keeps its identity when the length changes
         const key = chars.length - i;
-        if (ch === '.') {
-          // Doto's own full stop is a 5-pixel plus that reads as "1+8": draw one square pixel
+        if (ch === '.' || ch === ':') {
+          // Doto's own full stop and colon are 5-pixel pluses that read as "1+8": draw square pixels
           const px = Math.round(fontSize * 0.1);
+          const dot = <View style={{ width: px, height: px, backgroundColor: c[color] }} />;
           return (
             <View
               key={key}
               style={[
                 styles.point,
                 { height: rollHeight, width: px * 2.4, paddingBottom: fontSize * 0.2 },
+                ch === ':' && { gap: fontSize * 0.28 },
               ]}
             >
-              <View style={{ width: px, height: px, backgroundColor: c[color] }} />
+              {ch === ':' && dot}
+              {dot}
             </View>
           );
         }
