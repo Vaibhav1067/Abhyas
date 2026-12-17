@@ -1,0 +1,11 @@
+node_modules
+android
+ios
+.expo
+dist
+docs
+assets
+package-lock.json
+*.md
+.claude
+src/db/migrations

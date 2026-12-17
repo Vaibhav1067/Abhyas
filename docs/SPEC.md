@@ -155,6 +155,8 @@ app/
 
 ## 5. Visual design system — "Obsidian & Champagne"
 
+> **Superseded on 16 Dec 2026 by `docs/DESIGN.md`** ("Bento · Dots · Lava · Summit · Stickers"). Kept for history; follow DESIGN.md.
+
 ### 5.0 Read this first: what this app must NOT look like
 This app must feel like a **premium, hand-machined object**, like a luxury watch dial or a well-printed book. It must not look like a generic AI-generated dashboard. These things are **banned**:
 

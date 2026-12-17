@@ -1,0 +1,68 @@
+import {
+  BottomSheetBackdrop,
+  type BottomSheetBackdropProps,
+  BottomSheetModal,
+  BottomSheetView,
+} from '@gorhom/bottom-sheet';
+import type { ReactNode, Ref } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useTheme } from '@/theme/ThemeProvider';
+import { bento, space } from '@/theme/tokens';
+
+import { Headline } from './Text';
+
+export type SheetRef = BottomSheetModal;
+
+function Backdrop(props: BottomSheetBackdropProps) {
+  const { c } = useTheme();
+  return (
+    <BottomSheetBackdrop
+      {...props}
+      appearsOnIndex={0}
+      disappearsOnIndex={-1}
+      opacity={1}
+      pressBehavior="close"
+      style={[props.style, { backgroundColor: c.scrim }]}
+    />
+  );
+}
+
+type Props = {
+  ref?: Ref<SheetRef>;
+  /** a headline; its full stop takes the accent */
+  title: string;
+  children: ReactNode;
+};
+
+/** Bottom sheet on the screen background, a plain dim behind it (no blur). Open with ref.present(). */
+export function Sheet({ ref, title, children }: Props) {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <BottomSheetModal
+      ref={ref}
+      enableDynamicSizing
+      backdropComponent={Backdrop}
+      animateOnMount={!reduceMotion}
+      backgroundStyle={[styles.bg, { backgroundColor: c.bg }]}
+      handleIndicatorStyle={[styles.grabber, { backgroundColor: c.ink }]}
+    >
+      <BottomSheetView style={[styles.content, { paddingBottom: insets.bottom + space.lg }]}>
+        <Headline variant="title">{title}</Headline>
+        <View style={styles.body}>{children}</View>
+      </BottomSheetView>
+    </BottomSheetModal>
+  );
+}
+
+const styles = StyleSheet.create({
+  bg: { borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  grabber: { width: 40, height: 5, borderRadius: 3 },
+  content: { paddingHorizontal: bento.side, paddingTop: space.xs },
+  body: { marginTop: space.md },
+});

@@ -1,0 +1,61 @@
+/** Every user-facing string (ready for i18n). Voice: short, calm, sentence case; stickers may be cheeky. */
+export const strings = {
+  tabs: { today: 'Today', train: 'Train', fuel: 'Fuel', code: 'Code', plan: 'Plan' },
+  placeholder: {
+    train: { title: 'Train.', note: 'no sessions yet — build your split →' },
+    plan: { title: 'Plan.', note: 'a clear slate — add a ritual →' },
+  },
+  today: {
+    title: 'Today.',
+    day: (n: number) => `Day ${n}`,
+    protein: 'Protein',
+    dsa: 'DSA · camp',
+    streak: 'Streak · days',
+    water: 'Water',
+    litres: (goal: number) => `/ ${goal} L`,
+    grams: (goal: number) => `/ ${goal} g`,
+    rituals: (done: number, total: number) => `Rituals ${done}/${total}`,
+    beginSession: 'Begin session',
+    habits: 'Habits',
+    ahead: 'Ahead',
+    focus: 'Begin focus',
+    focusToday: 'min today',
+    settings: 'Settings',
+    quickAdd: 'Quick add.',
+    weekOf: (done: number) => `${done} of 7 this week`,
+  },
+  fuel: {
+    title: (left: number) => `${left} g to go.`,
+    goal: (goal: number) => `/ ${goal} g`,
+    meals: 'Meals',
+    quick: { ten: '+ 10 g', eggs: '+ 2 eggs', whey: '+ whey', search: 'Search' },
+  },
+  code: {
+    title: 'The climb.',
+    summit: 'Summit',
+    camp: (total: number) => `/ ${total} camp`,
+    pace: 'Pace / day',
+    today: 'Today',
+    daysLeft: 'Days left',
+  },
+  stickers: {
+    onFire: 'on fire',
+    bestYet: 'best yet',
+    threeWeeks: '3 week club',
+    reviewDue: (n: number) => `${n} review due!`,
+  },
+  gallery: {
+    title: 'Gallery.',
+    theme: 'Theme',
+    themes: { paper: 'Paper', night: 'Night', system: 'System' },
+  },
+  units: { g: 'g', kg: 'kg', min: 'min', ml: 'ml' },
+  a11y: {
+    increase: (what: string) => `Increase ${what}`,
+    decrease: (what: string) => `Decrease ${what}`,
+  },
+  db: {
+    errorTitle: "Your data didn't open.",
+    errorNote: 'Nothing was deleted. Close the app and open it again.',
+  },
+} as const;
