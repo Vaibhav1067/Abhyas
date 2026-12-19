@@ -4,7 +4,16 @@ import {
   BottomSheetModal,
   BottomSheetView,
 } from '@gorhom/bottom-sheet';
-import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import {
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +23,7 @@ import { bento, space } from '@/theme/tokens';
 
 import { Headline } from './Text';
 
-export type SheetRef = BottomSheetModal;
+export type SheetRef = { present: () => void; dismiss: () => void };
 
 function Backdrop(props: BottomSheetBackdropProps) {
   const { c } = useTheme();
@@ -42,9 +51,33 @@ export function Sheet({ ref, title, children }: Props) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
-  const inner = useRef<SheetRef>(null);
-  useImperativeHandle(ref, () => inner.current as SheetRef, []);
-  const [open, setOpen] = useState(false);
+  const inner = useRef<BottomSheetModal>(null);
+  const [open, setOpenState] = useState(false);
+  // mirrors `open` for cleanups: dismissing a sheet that is not open leaves the modal unable to present
+  const openRef = useRef(false);
+  const setOpen = useCallback((v: boolean) => {
+    openRef.current = v;
+    setOpenState(v);
+  }, []);
+  const close = useCallback(() => {
+    if (openRef.current) inner.current?.dismiss();
+  }, []);
+  // open counts from present(), not from onChange, so back works while the sheet is still animating in
+  useImperativeHandle(
+    ref,
+    () => ({
+      present: () => {
+        setOpen(true);
+        inner.current?.present();
+      },
+      dismiss: () => inner.current?.dismiss(),
+    }),
+    [setOpen],
+  );
+  // the sheet lives at the app root: when its screen blurs or unmounts it must go too, or a stale
+  // copy stays up with dead handlers
+  useFocusEffect(useCallback(() => close, [close]));
+  useEffect(() => close, [close]);
   // Android back closes the sheet first; otherwise it navigates away and leaves the sheet floating
   useEffect(() => {
     if (!open) return;

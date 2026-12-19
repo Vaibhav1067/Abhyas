@@ -13,7 +13,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { font, space } from '@/theme/tokens';
 import { BentoCol, BentoRow, BentoTile } from '@/ui/BentoTile';
 import { Button } from '@/ui/Button';
-import { Segmented } from '@/ui/Choice';
+import { Chip, ChipRow, Segmented } from '@/ui/Choice';
 import { DotNumber } from '@/ui/DotNumber';
 import { Field } from '@/ui/Field';
 import { Screen } from '@/ui/Screen';
@@ -148,6 +148,29 @@ export function SettingsScreen() {
         </Text>
       </Section>
 
+      {settings.modules.gym ? (
+        <Section label={strings.settings.overload} note={strings.settings.overloadNote}>
+          {(['upperKg', 'lowerKg'] as const).map((k) => (
+            <View key={k} style={styles.overload}>
+              <Text variant="caption" color="ink2">
+                {strings.settings.overloadPart[k]}
+              </Text>
+              <ChipRow>
+                {OVERLOAD_STEPS[k].map((kg) => (
+                  <Chip
+                    key={kg}
+                    role="radio"
+                    label={`+${kg} ${strings.units.kg}`}
+                    selected={settings.overload[k] === kg}
+                    onPress={() => setSetting('overload', { ...settings.overload, [k]: kg })}
+                  />
+                ))}
+              </ChipRow>
+            </View>
+          ))}
+        </Section>
+      ) : null}
+
       {settings.modules.dsa ? (
         <View style={styles.field}>
           <Field
@@ -198,7 +221,11 @@ export function SettingsScreen() {
   );
 }
 
+/** Overload increments to pick from (spec §7.2: "make the increments configurable"). */
+const OVERLOAD_STEPS = { upperKg: [1, 1.25, 2.5, 5], lowerKg: [2.5, 5, 10] } as const;
+
 const styles = StyleSheet.create({
+  overload: { gap: 6 },
   gap: { marginTop: space.xxs },
   bottom: { marginTop: 'auto' },
   reset: { marginTop: space.lg },

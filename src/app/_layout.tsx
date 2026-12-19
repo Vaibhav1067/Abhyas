@@ -56,6 +56,7 @@ function Root() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="fuel" />
+          <Stack.Screen name="train" />
           <Stack.Screen name="gallery" />
         </Stack.Protected>
         <Stack.Protected guard={!settings.onboarded}>

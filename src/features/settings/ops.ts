@@ -44,6 +44,11 @@ export const TABLE_COLUMNS: Record<string, Record<string, ColumnSpec>> = Object.
 );
 
 export function setSetting<K extends SettingKey>(d: SyncDb, key: K, value: AppSettings[K]) {
+  // the value column is NOT NULL: a null setting is no row, read back as its default (null)
+  if (value === null) {
+    d.delete(schema.settings).where(eq(schema.settings.key, key)).run();
+    return;
+  }
   d.insert(schema.settings)
     .values({ key, value })
     .onConflictDoUpdate({ target: schema.settings.key, set: { value, updatedAt: Date.now() } })

@@ -3,6 +3,7 @@ import type { BaseSQLiteDatabase, SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import * as schema from '../schema';
 import { categorySeeds } from './categories';
+import { exerciseSeeds } from './exercises';
 import { foodServingSeeds, foodSeeds } from './foods';
 
 /** Any synchronous Drizzle SQLite db with our schema: expo-sqlite in the app, better-sqlite3 in Jest. */
@@ -32,6 +33,7 @@ export const seedSteps: SeedStep[] = [
       insertMissing(tx, schema.foodServings, foodServingSeeds);
     },
   },
+  { version: 3, apply: (tx) => insertMissing(tx, schema.exercises, exerciseSeeds) },
 ];
 
 /** Applies pending seed steps in one transaction and returns the resulting seed version. */

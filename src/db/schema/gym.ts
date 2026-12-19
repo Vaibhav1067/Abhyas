@@ -21,6 +21,8 @@ export const exercises = sqliteTable('exercises', {
   /** e.g. weight_reps, bodyweight_reps, assisted, duration, distance */
   type: text('type').notNull(),
   notes: text('notes'),
+  /** kg per stepper tap; null = the default for the equipment (2.5 kg, dumbbells 2 kg) */
+  weightStep: real('weight_step'),
   isCustom: integer('is_custom', { mode: 'boolean' }).notNull().default(false),
   archived: archived(),
   ...timestamps,
@@ -51,6 +53,8 @@ export const templateExercises = sqliteTable(
     restSec: integer('rest_sec'),
     /** Same number = same superset (CLAUDE.md delta, replaces exercise_groups). */
     supersetGroup: integer('superset_group'),
+    /** e.g. "slow eccentric", "seat height 4"; shown on the exercise during the workout */
+    notes: text('notes'),
     ...timestamps,
   },
   (t) => [

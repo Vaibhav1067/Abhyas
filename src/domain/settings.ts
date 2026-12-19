@@ -30,6 +30,13 @@ export const notificationsSchema = z.object({
 export type NotificationPrefs = z.infer<typeof notificationsSchema>;
 export type TimedReminder = 'morning' | 'protein' | 'workout' | 'dsa' | 'weeklyReview';
 
+const dayKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const override = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('day'), programDayId: z.string() }),
+  z.object({ kind: z.literal('rest') }),
+  z.object({ kind: z.literal('skip') }),
+]);
+
 /** Every key of the `settings` table, its shape and its default. */
 export const settingSchemas = {
   onboarded: z.boolean(),
@@ -45,6 +52,26 @@ export const settingSchemas = {
   autoBackup: z.boolean(),
   /** epoch ms of the last automatic backup; 0 = never */
   lastAutoBackupAt: z.number().min(0),
+  /** progressive-overload step, kg (spec §7.2) */
+  overload: z.object({
+    upperKg: z.number().min(0.5).max(10),
+    lowerKg: z.number().min(0.5).max(20),
+  }),
+  /**
+   * The running rest timer as an end time, never a countdown, so it survives the app being killed
+   * (spec §12). `notificationId` is the scheduled "rest is over" notification.
+   */
+  restTimer: z
+    .object({
+      endsAt: z.number(),
+      totalSec: z.number().int().min(1),
+      notificationId: z.string().nullable(),
+    })
+    .nullable(),
+  /** the running stopwatch of a timed set, as its start instant (survives a killed app) */
+  setTimer: z.object({ setId: z.string(), startedAt: z.number() }).nullable(),
+  /** per-day changes to the split (swap, move, rest, skip) and the missed day already offered */
+  trainPlan: z.object({ overrides: z.record(dayKey, override), missedHandled: dayKey.nullable() }),
 } as const;
 
 export type AppSettings = {
@@ -74,6 +101,10 @@ export const settingDefaults: AppSettings = {
   proteinFactor: 1.6,
   autoBackup: true,
   lastAutoBackupAt: 0,
+  overload: { upperKg: 2.5, lowerKg: 5 },
+  restTimer: null,
+  setTimer: null,
+  trainPlan: { overrides: {}, missedHandled: null },
 };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
