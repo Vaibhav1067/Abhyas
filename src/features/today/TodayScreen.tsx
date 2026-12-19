@@ -239,7 +239,7 @@ export function TodayScreen() {
     <Screen
       overlay={
         <Sheet ref={sheet} title={strings.today.quickAdd}>
-          <QuickAddTiles layout="grid" onAdd={() => sheet.current?.dismiss()} />
+          <QuickAddTiles layout="grid" onPick={() => sheet.current?.dismiss()} />
         </Sheet>
       }
     >

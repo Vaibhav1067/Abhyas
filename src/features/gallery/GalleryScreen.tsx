@@ -127,8 +127,9 @@ export function GalleryScreen() {
         <Sheet ref={sheet} title={strings.today.quickAdd}>
           <QuickAddTiles
             layout="grid"
-            onAdd={(g) => {
-              setProtein((p) => p + g);
+            onPick={(a) => {
+              // mock grams per tile; the real ones live on the Fuel screen
+              setProtein((p) => p + { protein: 10, eggs: 12, whey: 24, search: 0 }[a]);
               sheet.current?.dismiss();
             }}
           />

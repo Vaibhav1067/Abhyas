@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import { StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
@@ -12,10 +13,12 @@ type Props = Omit<TextInputProps, 'style'> & {
   /** shown under the field in the alert colour */
   error?: string;
   hint?: string;
+  /** inside a bottom sheet pass BottomSheetTextInput, so the sheet moves above the keyboard */
+  input?: ComponentType<TextInputProps>;
 };
 
 /** A labelled text input on a neutral tile. */
-export function Field({ label, suffix, error, hint, ...input }: Props) {
+export function Field({ label, suffix, error, hint, input: Input = TextInput, ...input }: Props) {
   const { c } = useTheme();
   return (
     <View style={styles.wrap}>
@@ -25,7 +28,7 @@ export function Field({ label, suffix, error, hint, ...input }: Props) {
       <View
         style={[styles.box, { backgroundColor: c.tile, borderColor: error ? c.alert : c.tile }]}
       >
-        <TextInput
+        <Input
           accessibilityLabel={label}
           placeholderTextColor={c.ink2}
           selectionColor={c.accent}

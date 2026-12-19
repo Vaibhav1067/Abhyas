@@ -4,8 +4,8 @@ import {
   BottomSheetModal,
   BottomSheetView,
 } from '@gorhom/bottom-sheet';
-import type { ReactNode, Ref } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -42,11 +42,27 @@ export function Sheet({ ref, title, children }: Props) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const inner = useRef<SheetRef>(null);
+  useImperativeHandle(ref, () => inner.current as SheetRef, []);
+  const [open, setOpen] = useState(false);
+  // Android back closes the sheet first; otherwise it navigates away and leaves the sheet floating
+  useEffect(() => {
+    if (!open) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      inner.current?.dismiss();
+      return true;
+    });
+    return () => sub.remove();
+  }, [open]);
 
   return (
     <BottomSheetModal
-      ref={ref}
+      ref={inner}
+      onChange={(index) => setOpen(index >= 0)}
+      onDismiss={() => setOpen(false)}
       enableDynamicSizing
+      keyboardBehavior="interactive"
+      keyboardBlurBehavior="restore"
       backdropComponent={Backdrop}
       animateOnMount={!reduceMotion}
       backgroundStyle={[styles.bg, { backgroundColor: c.bg }]}

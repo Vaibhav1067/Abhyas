@@ -1,45 +1,47 @@
 import { MagnifyingGlass } from 'phosphor-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { haptics } from '@/services/haptics';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorTokens } from '@/theme/tokens';
 import { BentoCol, BentoRow, BentoTile } from '@/ui/BentoTile';
 import { Text } from '@/ui/Text';
 
-const QUICK: { label: string; tone: keyof ColorTokens; grams: number }[] = [
-  { label: strings.fuel.quick.ten, tone: 'dsaTile', grams: 10 },
-  { label: strings.fuel.quick.eggs, tone: 'habitTile', grams: 12 },
-  { label: strings.fuel.quick.whey, tone: 'waterTile', grams: 24 },
+export type QuickAction = 'protein' | 'eggs' | 'whey' | 'search';
+
+const QUICK: { action: QuickAction; label: string; tone: keyof ColorTokens }[] = [
+  { action: 'protein', label: strings.fuel.quick.protein, tone: 'dsaTile' },
+  { action: 'eggs', label: strings.fuel.quick.eggs, tone: 'habitTile' },
+  { action: 'whey', label: strings.fuel.quick.whey, tone: 'waterTile' },
 ];
 
 /** Big colourful quick-add tiles: a column beside the Fuel lamp, or a 2 × 2 grid in a sheet. */
 export function QuickAddTiles({
   layout = 'column',
-  onAdd,
+  onPick,
 }: {
   layout?: 'column' | 'grid';
-  onAdd?: (grams: number) => void;
+  onPick?: (action: QuickAction) => void;
 }) {
   const { c } = useTheme();
   const tiles = [
     ...QUICK.map((q) => (
       <BentoTile
-        key={q.label}
+        key={q.action}
         tone={q.tone}
         accessibilityLabel={q.label}
-        onPress={() => {
-          haptics.pour();
-          onAdd?.(q.grams);
-        }}
+        onPress={() => onPick?.(q.action)}
       >
         <Text variant="title" color="onTile" style={styles.verb}>
           {q.label}
         </Text>
       </BentoTile>
     )),
-    <BentoTile key="search" accessibilityLabel={strings.fuel.quick.search} onPress={() => {}}>
+    <BentoTile
+      key="search"
+      accessibilityLabel={strings.fuel.quick.search}
+      onPress={() => onPick?.('search')}
+    >
       <View style={styles.search}>
         <Text variant="verb" color="onTile">
           {strings.fuel.quick.search}

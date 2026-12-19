@@ -1,5 +1,5 @@
 /**
- * Static fake data for the M1 mocks (Today, Fuel, Code). Replaced by repo hooks in M3–M7.
+ * Static fake data for the M1 mocks (Today, Code). Replaced by repo hooks in M3–M7.
  * shortcut: hard-coded content; delete once the screens read from the DB.
  */
 import { BookOpen, Brain, DeviceMobileSlash, type Icon, Pill } from 'phosphor-react-native';
@@ -25,16 +25,6 @@ export const todayMock = {
     { title: 'Mock interview', tag: 'Placement', count: '2', unit: 'days', overdue: false },
   ],
   focusMinutes: 45,
-};
-
-export const fuelMock = {
-  protein: { value: 92, goal: 120 },
-  meals: [
-    { time: '08:10', title: 'Oats, whey, banana', grams: 32, best: false },
-    { time: '13:30', title: 'Paneer bhurji, 3 rotis', grams: 38, best: true },
-    { time: '17:00', title: '2 eggs, toast', grams: 14, best: false },
-    { time: '19:45', title: 'Greek yoghurt', grams: 8, best: false },
-  ],
 };
 
 export const codeMock = {

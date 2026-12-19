@@ -1,7 +1,9 @@
+import { sql } from 'drizzle-orm';
 import type { BaseSQLiteDatabase, SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import * as schema from '../schema';
 import { categorySeeds } from './categories';
+import { foodServingSeeds, foodSeeds } from './foods';
 
 /** Any synchronous Drizzle SQLite db with our schema: expo-sqlite in the app, better-sqlite3 in Jest. */
 export type SeedDb = BaseSQLiteDatabase<'sync', unknown, typeof schema>;
@@ -21,6 +23,15 @@ function insertMissing<T extends SQLiteTable>(tx: Tx, table: T, rows: T['$inferI
 /** Append new steps for later milestones (foods, exercises, problems, prep); never edit shipped ones. */
 export const seedSteps: SeedStep[] = [
   { version: 1, apply: (tx) => insertMissing(tx, schema.categories, categorySeeds) },
+  {
+    version: 2,
+    apply: (tx) => {
+      // foods point at their default serving and servings at their food: check FKs at commit
+      tx.run(sql`PRAGMA defer_foreign_keys = ON`);
+      insertMissing(tx, schema.foods, foodSeeds);
+      insertMissing(tx, schema.foodServings, foodServingSeeds);
+    },
+  },
 ];
 
 /** Applies pending seed steps in one transaction and returns the resulting seed version. */
