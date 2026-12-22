@@ -11,6 +11,8 @@ import { Text } from './Text';
 
 type Props = {
   data: number[];
+  /** a dashed reference line (a plan) on the same x axis; may run past `data` */
+  plan?: number[];
   /** x-axis labels, spread evenly under the chart (e.g. first / middle / last day) */
   xLabels?: string[];
   height?: number;
@@ -28,6 +30,7 @@ const PAD_X = 6; // the end dot must not be clipped by the canvas edge
  */
 export function LineChart({
   data,
+  plan = [],
   xLabels,
   height = 160,
   format = String,
@@ -37,27 +40,30 @@ export function LineChart({
   const [width, setWidth] = useState(0);
   const [scrub, setScrub] = useState<number | null>(null);
 
-  const lo = Math.min(...data);
-  const hi = Math.max(...data);
+  const lo = Math.min(...data, ...plan);
+  const hi = Math.max(...data, ...plan);
+  const points = Math.max(data.length, plan.length);
   const pad = (hi - lo || 1) * 0.15;
   const min = lo - pad;
   const max = hi + pad;
 
   const plotH = height - PAD_TOP;
   const x = (i: number) =>
-    data.length < 2 ? width / 2 : PAD_X + (i / (data.length - 1)) * (width - PAD_X * 2);
+    points < 2 ? width / 2 : PAD_X + (i / (points - 1)) * (width - PAD_X * 2);
   const y = (v: number) => PAD_TOP + plotH - ((v - min) / (max - min)) * plotH;
 
   // React Compiler memoises this; a few dozen points are cheap anyway
   const builder = Skia.PathBuilder.Make();
   data.forEach((v, i) => (i === 0 ? builder.moveTo(x(i), y(v)) : builder.lineTo(x(i), y(v))));
   const path = builder.detach();
+  const planBuilder = Skia.PathBuilder.Make();
+  plan.forEach((v, i) =>
+    i === 0 ? planBuilder.moveTo(x(i), y(v)) : planBuilder.lineTo(x(i), y(v)),
+  );
+  const planPath = planBuilder.detach();
 
   const indexAt = (px: number) =>
-    Math.max(
-      0,
-      Math.min(data.length - 1, Math.round((px / Math.max(width, 1)) * (data.length - 1))),
-    );
+    Math.max(0, Math.min(data.length - 1, Math.round((px / Math.max(width, 1)) * (points - 1))));
   const pan = Gesture.Pan()
     .runOnJS(true)
     .activeOffsetX([-6, 6]) // horizontal drags scrub; vertical ones keep scrolling the page
@@ -88,6 +94,11 @@ export function LineChart({
                   <DashPathEffect intervals={[4, 5]} />
                 </Line>
               ))}
+              {plan.length > 1 && (
+                <Path path={planPath} style="stroke" strokeWidth={2} color={c.ink2}>
+                  <DashPathEffect intervals={[6, 6]} />
+                </Path>
+              )}
               <Path
                 path={path}
                 style="stroke"

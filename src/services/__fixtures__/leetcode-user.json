@@ -1,0 +1,19 @@
+{
+  "data": {
+    "matchedUser": {
+      "submitStatsGlobal": {
+        "acSubmissionNum": [
+          { "difficulty": "All", "count": 152 },
+          { "difficulty": "Easy", "count": 70 },
+          { "difficulty": "Medium", "count": 71 },
+          { "difficulty": "Hard", "count": 11 }
+        ]
+      }
+    },
+    "recentAcSubmissionList": [
+      { "title": "Two Sum", "titleSlug": "two-sum", "timestamp": "1766120000" },
+      { "title": "Number of Islands", "titleSlug": "number-of-islands", "timestamp": "1766110000" },
+      { "title": "Two Sum", "titleSlug": "two-sum", "timestamp": "1766000000" }
+    ]
+  }
+}

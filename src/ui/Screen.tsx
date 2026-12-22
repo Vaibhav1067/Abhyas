@@ -18,6 +18,8 @@ export function Screen({ children, overlay }: { children: ReactNode; overlay?: R
     <View style={[styles.fill, { backgroundColor: c.bg }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
+        // a tap on a suggestion or button acts at once instead of only closing the keyboard
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingTop: insets.top + space.xs,
           paddingHorizontal: bento.side,

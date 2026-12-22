@@ -34,3 +34,8 @@ export function isoWeekday(day: DayKey): number {
 export function weekStart(day: DayKey): DayKey {
   return addDays(day, 1 - isoWeekday(day));
 }
+
+/** Whole calendar days from `a` to `b` (negative if `b` is earlier); DST-safe via rounding. */
+export function daysBetween(a: DayKey, b: DayKey): number {
+  return Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / 86_400_000);
+}

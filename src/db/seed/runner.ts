@@ -5,6 +5,8 @@ import * as schema from '../schema';
 import { categorySeeds } from './categories';
 import { exerciseSeeds } from './exercises';
 import { foodServingSeeds, foodSeeds } from './foods';
+import { prepSeeds } from './prep';
+import { problemSeeds, problemTagSeeds, sheetItemSeeds, sheetSeeds } from './problems';
 
 /** Any synchronous Drizzle SQLite db with our schema: expo-sqlite in the app, better-sqlite3 in Jest. */
 export type SeedDb = BaseSQLiteDatabase<'sync', unknown, typeof schema>;
@@ -34,6 +36,16 @@ export const seedSteps: SeedStep[] = [
     },
   },
   { version: 3, apply: (tx) => insertMissing(tx, schema.exercises, exerciseSeeds) },
+  {
+    version: 4,
+    apply: (tx) => {
+      insertMissing(tx, schema.problems, problemSeeds);
+      insertMissing(tx, schema.problemTags, problemTagSeeds);
+      insertMissing(tx, schema.sheets, sheetSeeds);
+      insertMissing(tx, schema.sheetItems, sheetItemSeeds);
+      insertMissing(tx, schema.prepItems, prepSeeds);
+    },
+  },
 ];
 
 /** Applies pending seed steps in one transaction and returns the resulting seed version. */

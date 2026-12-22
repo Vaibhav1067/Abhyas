@@ -17,15 +17,17 @@ export function dayLabel(day: DayKey, today: DayKey): string {
   return `${strings.split.weekdays[isoWeekday(day) - 1]} ${d.getDate()} ${strings.fuel.months[d.getMonth()]}`;
 }
 
-/** ‹ day › switcher (never past today) with the History button on the right. */
+/** ‹ day › switcher (never past today) with the Fuel History button on the right (optional). */
 export function DayHeader({
   day,
   today,
   onChange,
+  history = true,
 }: {
   day: DayKey;
   today: DayKey;
   onChange: (day: DayKey) => void;
+  history?: boolean;
 }) {
   const { c } = useTheme();
   const atToday = day >= today;
@@ -56,15 +58,17 @@ export function DayHeader({
           <CaretRight size={22} weight="bold" color={c.ink} />
         </PressableScale>
       </View>
-      <PressableScale
-        haptic
-        hitSlop={12}
-        accessibilityLabel={strings.fuel.history}
-        onPress={() => router.push('/fuel/history')}
-        style={[styles.history, { backgroundColor: c.tile }]}
-      >
-        <ChartBar size={22} weight="bold" color={c.ink} />
-      </PressableScale>
+      {history ? (
+        <PressableScale
+          haptic
+          hitSlop={12}
+          accessibilityLabel={strings.fuel.history}
+          onPress={() => router.push('/fuel/history')}
+          style={[styles.history, { backgroundColor: c.tile }]}
+        >
+          <ChartBar size={22} weight="bold" color={c.ink} />
+        </PressableScale>
+      ) : null}
     </View>
   );
 }

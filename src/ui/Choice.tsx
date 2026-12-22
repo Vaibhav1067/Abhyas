@@ -12,20 +12,31 @@ type ChipProps = {
   label: string;
   selected: boolean;
   onPress: () => void;
-  /** radio inside a Segmented, checkbox in a multi-select */
-  role?: 'radio' | 'checkbox';
+  /** radio inside a Segmented, checkbox in a multi-select, button for an action */
+  role?: 'radio' | 'checkbox' | 'button';
+  /** when the visible label alone isn't enough for a screen reader */
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
 
 /** A small selectable tile: ink when selected, neutral tile when not. */
-export function Chip({ label, selected, onPress, role = 'checkbox', style }: ChipProps) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  role = 'checkbox',
+  accessibilityLabel = label,
+  style,
+}: ChipProps) {
   const { c } = useTheme();
   return (
     <PressableScale
       haptic
       accessibilityRole={role}
-      accessibilityState={role === 'radio' ? { selected } : { checked: selected }}
-      accessibilityLabel={label}
+      accessibilityState={
+        role === 'button' ? undefined : role === 'radio' ? { selected } : { checked: selected }
+      }
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       style={[styles.chip, { backgroundColor: selected ? c.ink : c.tile }, style]}
     >

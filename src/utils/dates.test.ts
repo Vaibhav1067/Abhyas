@@ -1,4 +1,4 @@
-import { addDays, dayKey, isoWeekday, parseDay, weekStart } from './dates';
+import { addDays, dayKey, daysBetween, isoWeekday, parseDay, weekStart } from './dates';
 
 describe('dayKey (Asia/Kolkata, UTC+5:30)', () => {
   it('runs in the user zone (jest.setup.js pins TZ)', () => {
@@ -49,5 +49,14 @@ describe('weeks start on Monday', () => {
 
   it('parseDay round-trips', () => {
     expect(dayKey(parseDay('2024-02-29'))).toBe('2024-02-29');
+  });
+});
+
+describe('daysBetween', () => {
+  it('counts calendar days across months, years and the leap day', () => {
+    expect(daysBetween('2024-02-28', '2024-03-01')).toBe(2);
+    expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1);
+    expect(daysBetween('2027-05-01', '2026-12-19')).toBe(-133);
+    expect(daysBetween('2026-12-19', '2026-12-19')).toBe(0);
   });
 });

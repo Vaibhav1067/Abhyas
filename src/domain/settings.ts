@@ -45,8 +45,21 @@ export const settingSchemas = {
   macros: z.boolean(),
   notifications: notificationsSchema,
   leetcodeUser: z.string().max(40),
-  /** problems solved before the app (LeetCode sync is Milestone 5) */
+  /** problems solved before the app; LeetCode sync can fill it */
   dsaSolvedBefore: z.number().int().min(0),
+  /** the last LeetCode sync: public solved counts and recent accepted problems */
+  leetcodeSync: z
+    .object({
+      at: z.number(),
+      total: z.number().int().min(0),
+      easy: z.number().int().min(0),
+      medium: z.number().int().min(0),
+      hard: z.number().int().min(0),
+      recent: z.array(z.object({ title: z.string(), slug: z.string(), at: z.number() })),
+    })
+    .nullable(),
+  /** the log form's running stopwatch, as its start instant (survives a killed app) */
+  codeTimer: z.number().nullable(),
   /** g per kg behind the suggested protein goal */
   proteinFactor: z.number().min(1.2).max(2.2),
   autoBackup: z.boolean(),
@@ -98,6 +111,8 @@ export const settingDefaults: AppSettings = {
   },
   leetcodeUser: '',
   dsaSolvedBefore: 0,
+  leetcodeSync: null,
+  codeTimer: null,
   proteinFactor: 1.6,
   autoBackup: true,
   lastAutoBackupAt: 0,
