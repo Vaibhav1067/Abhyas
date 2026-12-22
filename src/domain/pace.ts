@@ -62,6 +62,13 @@ export function pace(p: PaceInput): Pace {
   return { remaining, daysLeft, perDay, todayTarget, delta, status };
 }
 
+/**
+ * How many problems to ask for today. Past the target date `todayTarget` is everything left, which
+ * is no daily target: one problem is.
+ */
+export const dailyAsk = (p: Pick<Pace, 'status' | 'todayTarget'>): number =>
+  p.status === 'overdue' ? 1 : p.todayTarget;
+
 /** Most points a burn-up line gets; longer plans are sampled every few days. */
 const MAX_POINTS = 90;
 

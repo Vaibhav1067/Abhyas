@@ -48,6 +48,8 @@ function WeekDots({ habit, today, frozen }: { habit: Habit; today: DayKey; froze
 type Props = {
   habit: Habit;
   today: DayKey;
+  /** misses a month that don't end a streak */
+  freezes: number;
   onOpen: () => void;
   /** adds this much to today; negative takes away */
   onStep: (by: number) => void;
@@ -57,9 +59,9 @@ type Props = {
  * One habit due today: name, progress, streak and week dots, with a one-tap tick (yes/no) or
  * − / + (count, minutes) beside it. Ticking again, or −, undoes it.
  */
-export function HabitRow({ habit, today, onOpen, onStep }: Props) {
+export function HabitRow({ habit, today, freezes, onOpen, onStep }: Props) {
   const { c } = useTheme();
-  const { current, frozen, held } = habitStats(habit, today);
+  const { current, frozen, held } = habitStats(habit, today, freezes);
   const done = isDone(habit, today);
   const value = habit.values.get(today) ?? 0;
   const step = habitStep(habit);

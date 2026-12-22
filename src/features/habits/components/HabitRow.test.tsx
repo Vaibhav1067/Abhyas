@@ -38,6 +38,7 @@ function Harness({ initial }: { initial: Habit }) {
       <HabitRow
         habit={h}
         today={TODAY}
+        freezes={2}
         onOpen={() => {}}
         onStep={(by) =>
           setH((x) => {

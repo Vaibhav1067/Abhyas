@@ -14,6 +14,7 @@ import {
   goalsFormValues,
   profileFromForm,
 } from '@/domain/goals';
+import { anyReminderOn } from '@/domain/reminders';
 import { type Modules, settingDefaults } from '@/domain/settings';
 import { defaultPlates, presetSplit, type Split, splitProblem } from '@/domain/split';
 import { BodyProteinFields, DsaFields, NameField } from '@/features/settings/components/GoalFields';
@@ -25,6 +26,7 @@ import {
 import { Section } from '@/features/settings/components/Section';
 import { SplitEditor } from '@/features/settings/components/SplitEditor';
 import { completeOnboarding } from '@/features/settings/repo';
+import { ensurePermission } from '@/services/notifications';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -97,6 +99,8 @@ export function OnboardingScreen() {
         split: modules.gym && split && !splitProblem(split) ? split : null,
         plates: modules.gym ? defaultPlates() : null,
       });
+      // most reminders start switched on, so ask while the choice is fresh
+      if (anyReminderOn(notifications, modules)) void ensurePermission();
     } catch (e) {
       console.warn('[onboarding] save failed', e);
       setFailed(true);

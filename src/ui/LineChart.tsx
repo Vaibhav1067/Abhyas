@@ -138,8 +138,8 @@ export function LineChart({
       </GestureDetector>
       {xLabels?.length ? (
         <View style={styles.axis}>
-          {xLabels.map((l) => (
-            <Text key={l} variant="label" color="ink2">
+          {xLabels.map((l, i) => (
+            <Text key={i} variant="label" color="ink2">
               {l}
             </Text>
           ))}

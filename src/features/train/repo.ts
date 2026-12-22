@@ -334,6 +334,15 @@ export type DoneSetRow = SetRow & {
 
 /** Completed sets of finished workouts since `from` (history charts, bests this month). */
 export function useDoneSets(from: DayKey): DoneSetRow[] {
+  // a live query only re-runs when its FROM table changes, and finishing or deleting a workout may
+  // write no set: `finished` is a new array after every workout write, which re-runs the query below
+  const { data: finished } = useLiveQuery(
+    db
+      .select({ id: workouts.id })
+      .from(workouts)
+      .where(and(gte(workouts.day, from), eq(workouts.status, 'done'), isNull(workouts.deletedAt))),
+    [from],
+  );
   const { data } = useLiveQuery(
     db
       .select({
@@ -360,7 +369,7 @@ export function useDoneSets(from: DayKey): DoneSetRow[] {
           eq(sets.completed, true),
         ),
       ),
-    [from],
+    [from, finished],
   );
   return useMemo(
     () =>

@@ -106,7 +106,12 @@ export function useRevisits(): { items: RevisitItem[]; loaded: boolean } {
  * The DSA plan: target and date from the profile, and its start = the first day the app
  * snapshotted goals (onboarding), so the linear plan doesn't move as days pass.
  */
-export function useDsaPlan(today: DayKey): { target: number; targetDay: DayKey; startDay: DayKey } {
+export function useDsaPlan(today: DayKey): {
+  target: number;
+  targetDay: DayKey;
+  startDay: DayKey;
+  loaded: boolean;
+} {
   const profile = useLiveQuery(
     db
       .select({ target: schema.profile.dsaTarget, date: schema.profile.dsaTargetDate })
@@ -121,6 +126,7 @@ export function useDsaPlan(today: DayKey): { target: number; targetDay: DayKey; 
     target: p?.target ?? goalDefaults.dsaTarget,
     targetDay: p?.date ?? goalDefaults.dsaTargetDate,
     startDay: startDay < today ? startDay : today,
+    loaded: profile.updatedAt !== undefined && first.updatedAt !== undefined,
   };
 }
 

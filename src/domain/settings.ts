@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
+import { scoreWeightDefaults, scoreWeightsSchema } from './dayscore';
 import { focusConfigDefaults, focusConfigSchema, focusStateSchema } from './focus';
+import { FREEZES_PER_MONTH } from './habits';
 
 /** Minutes after local midnight (0–1439): reminder times, quiet hours. */
 const minuteOfDay = z.number().int().min(0).max(1439);
@@ -18,7 +20,7 @@ const modulesSchema = z.object({
   deadlines: z.boolean(),
 });
 
-/** Reminder preferences (spec §9). Only stored here; the scheduler arrives in Milestone 7. */
+/** Reminder preferences (spec §9); domain/reminders turns them into notifications. */
 export const notificationsSchema = z.object({
   morning: reminder,
   protein: reminder,
@@ -38,6 +40,8 @@ const override = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('rest') }),
   z.object({ kind: z.literal('skip') }),
 ]);
+
+export const MAX_HABIT_FREEZES = 5;
 
 /** Every key of the `settings` table, its shape and its default. */
 export const settingSchemas = {
@@ -67,6 +71,8 @@ export const settingSchemas = {
   focusTimer: focusStateSchema.nullable(),
   /** g per kg behind the suggested protein goal */
   proteinFactor: z.number().min(1.2).max(2.2),
+  /** misses a month that don't end a habit streak */
+  habitFreezes: z.number().int().min(0).max(MAX_HABIT_FREEZES),
   autoBackup: z.boolean(),
   /** epoch ms of the last automatic backup; 0 = never */
   lastAutoBackupAt: z.number().min(0),
@@ -90,6 +96,15 @@ export const settingSchemas = {
   setTimer: z.object({ setId: z.string(), startedAt: z.number() }).nullable(),
   /** per-day changes to the split (swap, move, rest, skip) and the missed day already offered */
   trainPlan: z.object({ overrides: z.record(dayKey, override), missedHandled: dayKey.nullable() }),
+  /** section keys of the Today board; plain strings, domain/today drops the ones it doesn't know */
+  todayLayout: z.object({ order: z.array(z.string()), hidden: z.array(z.string()) }),
+  weather: z.object({ on: z.boolean(), city: z.string().max(60) }),
+  /** the last weather reading, good for an hour */
+  weatherCache: z
+    .object({ city: z.string(), place: z.string(), tempC: z.number(), at: z.number() })
+    .nullable(),
+  /** how much each part counts in the Day Score */
+  scoreWeights: scoreWeightsSchema,
 } as const;
 
 export type AppSettings = {
@@ -121,12 +136,17 @@ export const settingDefaults: AppSettings = {
   focusConfig: focusConfigDefaults,
   focusTimer: null,
   proteinFactor: 1.6,
+  habitFreezes: FREEZES_PER_MONTH,
   autoBackup: true,
   lastAutoBackupAt: 0,
   overload: { upperKg: 2.5, lowerKg: 5 },
   restTimer: null,
   setTimer: null,
   trainPlan: { overrides: {}, missedHandled: null },
+  scoreWeights: scoreWeightDefaults,
+  todayLayout: { order: [], hidden: [] },
+  weather: { on: false, city: '' },
+  weatherCache: null,
 };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>

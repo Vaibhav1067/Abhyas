@@ -1,12 +1,21 @@
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
-/** Wall-clock ms, refreshed every `everyMs` while `on`: timers read real time, never count down. */
+/**
+ * Wall-clock ms, refreshed every `everyMs` while `on`, and at once on return to the app: timers read
+ * real time, never count down.
+ */
 export function useNow(everyMs = 1000, on = true): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!on) return;
-    const t = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(t);
+    const tick = () => setNow(Date.now());
+    const t = setInterval(tick, everyMs);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && tick());
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
   }, [everyMs, on]);
   return now;
 }

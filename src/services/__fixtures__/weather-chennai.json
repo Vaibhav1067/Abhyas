@@ -1,0 +1,30 @@
+{
+  "geocode": {
+    "results": [
+      {
+        "id": 1264527,
+        "name": "Chennai",
+        "latitude": 13.08784,
+        "longitude": 80.27847,
+        "elevation": 13.0,
+        "feature_code": "PPLA",
+        "country_code": "IN",
+        "timezone": "Asia/Kolkata",
+        "country": "India",
+        "admin1": "Tamil Nadu"
+      }
+    ],
+    "generationtime_ms": 0.6
+  },
+  "forecast": {
+    "latitude": 13.125,
+    "longitude": 80.25,
+    "generationtime_ms": 0.02,
+    "utc_offset_seconds": 0,
+    "timezone": "GMT",
+    "timezone_abbreviation": "GMT",
+    "elevation": 13.0,
+    "current_units": { "time": "iso8601", "interval": "seconds", "temperature_2m": "°C" },
+    "current": { "time": "2026-12-22T12:30", "interval": 900, "temperature_2m": 26.6 }
+  }
+}

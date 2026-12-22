@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { habitTarget, isDone, isDue } from '@/domain/habits';
 import { attempt } from '@/features/fuel/attempt';
+import { useSettings } from '@/features/settings/repo';
 import { haptics } from '@/services/haptics';
 import { strings } from '@/strings';
 import { space } from '@/theme/tokens';
@@ -25,6 +26,7 @@ const DOTS_PER_ROW = 8;
 export function HabitsToday() {
   const today = useToday();
   const { habits, loaded } = useHabits();
+  const { habitFreezes } = useSettings().settings;
   if (!loaded) return null;
 
   const active = habits.filter((h) => !h.archived);
@@ -66,6 +68,7 @@ export function HabitsToday() {
               key={h.id}
               habit={h}
               today={today}
+              freezes={habitFreezes}
               onOpen={() => router.push({ pathname: '/plan/habit', params: { id: h.id } })}
               onStep={(by) => step(h, by)}
             />

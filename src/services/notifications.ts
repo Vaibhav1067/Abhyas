@@ -1,7 +1,7 @@
 /**
- * Local notifications: "rest is over" and "focus phase is over"; Milestone 7 adds the reminder
- * scheduler here. Every call is best-effort: a refused permission or a missing native module
- * never breaks logging, the in-app timer still runs.
+ * Local notifications: permission, channels, and the timers' "rest is over" and "focus phase is
+ * over"; services/reminders schedules the reminders. Every call is best-effort: a refused permission
+ * or a missing native module never breaks logging, the in-app timer still runs.
  */
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -9,13 +9,24 @@ import { Platform } from 'react-native';
 import type { FocusPhase } from '@/domain/focus';
 import { strings } from '@/strings';
 
-const CHANNELS = { rest: 'rest-timer', focus: 'focus-timer' } as const;
-type TimerKind = keyof typeof CHANNELS;
+export const CHANNELS = {
+  rest: 'rest-timer',
+  focus: 'focus-timer',
+  reminder: 'reminders',
+} as const;
+type Kind = keyof typeof CHANNELS;
+type TimerKind = Exclude<Kind, 'reminder'>;
+const CHANNEL_NAMES: Record<Kind, string> = {
+  rest: strings.notify.restChannel,
+  focus: strings.focus.channel,
+  reminder: strings.reminders.channel,
+};
 
 // a timer notification while the app is open would only repeat the timer on screen
 Notifications.setNotificationHandler({
   handleNotification: async (n) => {
-    const show = !(String(n.request.content.data?.kind) in CHANNELS);
+    const kind = n.request.content.data?.kind;
+    const show = kind !== 'rest' && kind !== 'focus';
     return {
       shouldShowBanner: show,
       shouldShowList: show,
@@ -25,25 +36,46 @@ Notifications.setNotificationHandler({
   },
 });
 
-const channelReady: Partial<Record<TimerKind, Promise<unknown>>> = {};
-function ensureChannel(kind: TimerKind) {
+const channelReady: Partial<Record<Kind, Promise<unknown>>> = {};
+export function ensureChannel(kind: Kind) {
   if (Platform.OS !== 'android') return Promise.resolve();
   channelReady[kind] ??= Notifications.setNotificationChannelAsync(CHANNELS[kind], {
-    name: kind === 'rest' ? strings.notify.restChannel : strings.focus.channel,
-    // eslint-disable-next-line import/namespace -- re-exported enum the import plugin can't resolve; tsc checks it
-    importance: Notifications.AndroidImportance.HIGH,
-    vibrationPattern: [0, 250, 120, 250],
+    name: CHANNEL_NAMES[kind],
+    ...(kind === 'reminder'
+      ? // eslint-disable-next-line import/namespace -- re-exported enum the import plugin can't resolve; tsc checks it
+        { importance: Notifications.AndroidImportance.DEFAULT }
+      : {
+          // eslint-disable-next-line import/namespace -- as above
+          importance: Notifications.AndroidImportance.HIGH,
+          vibrationPattern: [0, 250, 120, 250],
+        }),
   });
   return channelReady[kind];
+}
+
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((fn) => fn());
+/** Calls `fn` when the user answered the permission prompt, or everything scheduled was cancelled. */
+export function onNotificationsChanged(fn: () => void) {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}
+
+/** `ask` = the system prompt can still be shown; `blocked` = only system settings can allow it. */
+export type Permission = 'granted' | 'ask' | 'blocked';
+export async function getPermission(): Promise<Permission> {
+  const p = await Notifications.getPermissionsAsync();
+  return p.granted ? 'granted' : p.canAskAgain ? 'ask' : 'blocked';
 }
 
 /** Asks once (Android 13+ and iOS); true if notifications may be shown. */
 export async function ensurePermission(): Promise<boolean> {
   try {
-    const current = await Notifications.getPermissionsAsync();
-    if (current.granted) return true;
-    if (!current.canAskAgain) return false;
-    return (await Notifications.requestPermissionsAsync()).granted;
+    const current = await getPermission();
+    if (current !== 'ask') return current === 'granted';
+    const { granted } = await Notifications.requestPermissionsAsync();
+    changed();
+    return granted;
   } catch (e) {
     console.warn('[notifications] permission failed', e);
     return false;
@@ -90,11 +122,15 @@ export async function cancelNotification(id: string | null) {
   }
 }
 
-/** After a reset or restore: nothing scheduled for the old data may still fire. */
+/**
+ * After a reset or restore: nothing scheduled for the old data may still fire. The reminders are then
+ * planned again from the new data (useReminderSync listens).
+ */
 export async function cancelAllNotifications() {
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
   } catch (e) {
     console.warn('[notifications] cancel all failed', e);
   }
+  changed();
 }

@@ -3,17 +3,11 @@ import { Snowflake } from 'phosphor-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import {
-  FREEZES_PER_MONTH,
-  habitHeat,
-  habitStats,
-  habitStep,
-  isDone,
-  MAX_HABIT_TARGET,
-} from '@/domain/habits';
+import { habitHeat, habitStats, habitStep, isDone, MAX_HABIT_TARGET } from '@/domain/habits';
 import { done } from '@/features/fuel/attempt';
 import { dayLabel } from '@/features/fuel/components/DayHeader';
 import { BackHeader, Section } from '@/features/settings/components/Section';
+import { useSettings } from '@/features/settings/repo';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -69,9 +63,10 @@ function DayEditor({ habit, day }: { habit: HabitRow; day: DayKey }) {
 function Detail({ habit }: { habit: HabitRow }) {
   const { c } = useTheme();
   const today = useToday();
+  const { habitFreezes } = useSettings().settings;
   const [picked, setDay] = useState<DayKey | null>(null);
   const day = picked ?? today;
-  const { current, best, frozen, held, completion } = habitStats(habit, today);
+  const { current, best, frozen, held, completion } = habitStats(habit, today, habitFreezes);
   const stats = [
     { label: s.current, value: current, spoken: streakText(habit, current) },
     { label: s.best, value: best, spoken: streakText(habit, best) },
@@ -132,7 +127,7 @@ function Detail({ habit }: { habit: HabitRow }) {
       </BentoRow>
       <Text variant="caption" color="ink2">
         {held ? `${s.held} ` : ''}
-        {s.freezeNote(FREEZES_PER_MONTH)}
+        {s.freezeNote(habitFreezes)}
       </Text>
 
       <BentoTile rows={2}>

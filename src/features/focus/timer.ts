@@ -103,6 +103,8 @@ export function settleTimer() {
     queue(scheduleEnd);
   }
   if (!s || focusView(s, now).status !== 'done') return;
+  // Android may deliver the alarm minutes late: once the app has shown the end, it is old news
+  queue(() => cancelNotification(s.notificationId));
   const session = finishedSession(s, now);
   if (session) saveSession(db, session);
 }

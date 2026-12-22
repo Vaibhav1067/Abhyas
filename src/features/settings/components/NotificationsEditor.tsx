@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { anyReminderOn, inQuiet } from '@/domain/reminders';
 import {
   formatMinutes,
   MODULES,
@@ -7,6 +8,8 @@ import {
   type NotificationPrefs,
   type TimedReminder,
 } from '@/domain/settings';
+import { PermissionHint } from '@/features/reminders/PermissionHint';
+import { ensurePermission } from '@/services/notifications';
 import { strings } from '@/strings';
 import { space } from '@/theme/tokens';
 import { Chip, ChipRow, Toggle } from '@/ui/Choice';
@@ -74,7 +77,16 @@ const TIMED: { key: TimedReminder; note?: string }[] = [
   { key: 'weeklyReview', note: strings.notify.weeklyReviewNote },
 ];
 
-/** Which reminders are on and when. Preferences only; scheduling arrives with Milestone 7. */
+/** Shown beside a time the user picked inside quiet hours. */
+export function QuietNote({ at, quiet }: { at: number; quiet: NotificationPrefs['quiet'] }) {
+  return inQuiet(at, quiet) ? (
+    <Text variant="caption" color="ink2">
+      {strings.notify.inQuiet}
+    </Text>
+  ) : null;
+}
+
+/** Which reminders are on and when. Turning one on asks for the notification permission. */
 export function NotificationsEditor({
   value,
   onChange,
@@ -90,22 +102,31 @@ export function NotificationsEditor({
     workout: !modules.gym,
     dsa: !modules.dsa,
   };
+  const timed = TIMED.filter((t) => !hidden[t.key]);
+  function toggle(on: boolean, next: NotificationPrefs) {
+    onChange(next);
+    if (on) void ensurePermission();
+  }
   return (
     <View style={styles.wrap}>
-      {TIMED.filter((t) => !hidden[t.key]).map(({ key, note }) => (
+      {anyReminderOn(value, modules) ? <PermissionHint /> : null}
+      {timed.map(({ key, note }) => (
         <View key={key} style={styles.block}>
           <ToggleLine
             label={strings.notify[key]}
             note={note}
             value={value[key].on}
-            onChange={(on) => onChange({ ...value, [key]: { ...value[key], on } })}
+            onChange={(on) => toggle(on, { ...value, [key]: { ...value[key], on } })}
           />
           {value[key].on ? (
-            <TimeStepper
-              label={`${strings.notify[key]} ${strings.notify.at}`}
-              value={value[key].at}
-              onChange={(at) => onChange({ ...value, [key]: { ...value[key], at } })}
-            />
+            <>
+              <TimeStepper
+                label={`${strings.notify[key]} ${strings.notify.at}`}
+                value={value[key].at}
+                onChange={(at) => onChange({ ...value, [key]: { ...value[key], at } })}
+              />
+              <QuietNote at={value[key].at} quiet={value.quiet} />
+            </>
           ) : null}
         </View>
       ))}
@@ -115,7 +136,7 @@ export function NotificationsEditor({
           <ToggleLine
             label={strings.notify.water}
             value={value.water.on}
-            onChange={(on) => onChange({ ...value, water: { ...value.water, on } })}
+            onChange={(on) => toggle(on, { ...value, water: { ...value.water, on } })}
           />
           {value.water.on ? (
             <Stepper
@@ -133,12 +154,15 @@ export function NotificationsEditor({
       ) : null}
 
       {modules.deadlines ? (
-        <ToggleLine
-          label={strings.notify.deadlines}
-          note={strings.notify.deadlinesNote}
-          value={value.deadlines.on}
-          onChange={(on) => onChange({ ...value, deadlines: { on } })}
-        />
+        <View style={styles.block}>
+          <ToggleLine
+            label={strings.notify.deadlines}
+            note={strings.notify.deadlinesNote}
+            value={value.deadlines.on}
+            onChange={(on) => toggle(on, { ...value, deadlines: { on } })}
+          />
+          {value.deadlines.on ? <QuietNote at={value.morning.at} quiet={value.quiet} /> : null}
+        </View>
       ) : null}
 
       <Section label={strings.notify.quiet}>

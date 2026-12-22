@@ -125,6 +125,8 @@ it('saves a phase that ended while the app was dead, once, and waits', async () 
     expect.objectContaining({ minutes: 25, endedAt: clockStart + 25 * MIN }),
   ]);
   expect(state()?.phase).toBe('focus');
+  await pass(0);
+  expect(cancel).toHaveBeenCalledWith('n1'); // a late alarm must not repeat it
   nextTimer();
   expect(saved()).toHaveLength(1);
   expect(state()).toMatchObject({ phase: 'short_break', rounds: 1 });

@@ -22,6 +22,7 @@ import { Text } from '@/ui/Text';
 import { ModulePicker, ToggleLine } from './components/NotificationsEditor';
 import { BackHeader, Section } from './components/Section';
 import { setSetting, useActiveSplit, useProfile, useSettings } from './repo';
+import { useDraft } from './useDraft';
 
 const THEMES = ['paper', 'night', 'system'] as const;
 const TIMED: TimedReminder[] = ['morning', 'protein', 'workout', 'dsa', 'weeklyReview'];
@@ -56,7 +57,7 @@ export function SettingsScreen() {
   const { settings } = useSettings();
   const { profile } = useProfile();
   const { split } = useActiveSplit();
-  const [leetcode, setLeetcode] = useState<string | null>(null);
+  const leetcode = useDraft((name) => setSetting('leetcodeUser', name.trim().slice(0, 40)));
   const [resetFailed, setResetFailed] = useState(false);
   const remindersOn =
     TIMED.filter((k) => settings.notifications[k].on).length +
@@ -113,6 +114,24 @@ export function SettingsScreen() {
             </View>
           </BentoTile>
         </BentoCol>
+      </BentoRow>
+      <BentoRow>
+        <BentoTile tone="habitTile" onPress={() => router.push('/settings/today')}>
+          <Text variant="label" color="onTile2">
+            {strings.settings.todayTile}
+          </Text>
+          <Text variant="verb" color="onTile" style={styles.bottom}>
+            {strings.settings.todayTileNote}
+          </Text>
+        </BentoTile>
+        <BentoTile onPress={() => router.push('/settings/score')}>
+          <Text variant="label" color="onTile2">
+            {strings.settings.scoreTile}
+          </Text>
+          <Text variant="verb" color="onTile" style={styles.bottom}>
+            {strings.settings.scoreTileNote}
+          </Text>
+        </BentoTile>
       </BentoRow>
       <BentoTile tone="dsaTile" onPress={() => router.push('/settings/backup')}>
         <Text variant="label" color="onTile2">
@@ -175,12 +194,9 @@ export function SettingsScreen() {
         <View style={styles.field}>
           <Field
             label={strings.settings.leetcode}
-            value={leetcode ?? settings.leetcodeUser}
-            onChangeText={setLeetcode}
-            onEndEditing={() => {
-              if (leetcode !== null) setSetting('leetcodeUser', leetcode.trim().slice(0, 40));
-              setLeetcode(null);
-            }}
+            value={leetcode.draft ?? settings.leetcodeUser}
+            onChangeText={leetcode.change}
+            onEndEditing={leetcode.commit}
             autoCapitalize="none"
             autoCorrect={false}
             maxLength={40}
@@ -193,7 +209,11 @@ export function SettingsScreen() {
         label={strings.settings.reset}
         tone="tile"
         onTone="alertText"
-        onPress={() => confirmReset(() => setResetFailed(true))}
+        onPress={() => {
+          // a half-typed name must not be saved into the wiped app
+          leetcode.commit();
+          confirmReset(() => setResetFailed(true));
+        }}
         style={styles.reset}
       />
       {resetFailed ? (

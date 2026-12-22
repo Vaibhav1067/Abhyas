@@ -1,4 +1,4 @@
-import { burnUp, dsaStreak, heatLevels, pace } from './pace';
+import { burnUp, dailyAsk, dsaStreak, heatLevels, pace } from './pace';
 
 const base = {
   solved: 0,
@@ -126,4 +126,15 @@ describe('heatLevels', () => {
     expect(levels[levels.length - 1]).toBe(4);
     expect(levels[7]).toBe(1);
   });
+});
+
+it('dailyAsk is the daily target, but one a day once the target date has passed', () => {
+  const p = { solved: 47, solvedToday: 0, target: 200, startDay: '2026-12-01', startSolved: 0 };
+  const on = (today: string) => pace({ ...p, targetDay: '2026-12-31', today });
+  expect(on('2027-01-01').todayTarget).toBe(153);
+  expect(dailyAsk(on('2027-01-01'))).toBe(1);
+  expect(dailyAsk(on('2026-12-31'))).toBe(153);
+  expect(dailyAsk(pace({ ...p, solved: 200, targetDay: '2026-12-31', today: '2027-01-01' }))).toBe(
+    0,
+  );
 });

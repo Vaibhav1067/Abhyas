@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { habitStats } from '@/domain/habits';
 import { attempt, done } from '@/features/fuel/attempt';
 import { BackHeader } from '@/features/settings/components/Section';
+import { useSettings } from '@/features/settings/repo';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { bento, space } from '@/theme/tokens';
@@ -30,13 +31,15 @@ const add = () => router.push('/plan/habit-form');
 function HabitItem({
   habit,
   today,
+  freezes,
   onArchive,
 }: {
   habit: HabitRow;
   today: DayKey;
+  freezes: number;
   onArchive: () => void;
 }) {
-  const streak = habit.archived ? '' : streakText(habit, habitStats(habit, today).current);
+  const streak = habit.archived ? '' : streakText(habit, habitStats(habit, today, freezes).current);
   return (
     <View style={styles.item}>
       <View style={styles.flex}>
@@ -72,6 +75,7 @@ export function HabitsScreen() {
   const insets = useSafeAreaInsets();
   const today = useToday();
   const { habits, loaded } = useHabits();
+  const { habitFreezes } = useSettings().settings;
   const [undo, setUndo] = useState<UndoState>(null);
   const clearUndo = useCallback(() => setUndo(null), []);
 
@@ -114,7 +118,12 @@ export function HabitsScreen() {
           ) : (
             <View>
               <Separator />
-              <HabitItem habit={item} today={today} onArchive={() => archive(item)} />
+              <HabitItem
+                habit={item}
+                today={today}
+                freezes={habitFreezes}
+                onArchive={() => archive(item)}
+              />
             </View>
           )
         }

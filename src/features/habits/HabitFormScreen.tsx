@@ -12,9 +12,16 @@ import {
 } from '@/domain/habits';
 import { formatMinutes } from '@/domain/settings';
 import { done } from '@/features/fuel/attempt';
-import { TimeStepper, ToggleLine } from '@/features/settings/components/NotificationsEditor';
+import { PermissionHint } from '@/features/reminders/PermissionHint';
+import {
+  QuietNote,
+  TimeStepper,
+  ToggleLine,
+} from '@/features/settings/components/NotificationsEditor';
 import { BackHeader, Section } from '@/features/settings/components/Section';
+import { useSettings } from '@/features/settings/repo';
 import { haptics } from '@/services/haptics';
+import { ensurePermission } from '@/services/notifications';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -102,6 +109,7 @@ function TonePicker({ value, onChange }: { value: string | null; onChange: (k: s
 
 function Form({ existing }: { existing?: HabitRow }) {
   const { name: theme } = useTheme();
+  const { quiet } = useSettings().settings.notifications;
   const [v, setV] = useState<HabitInput>({
     name: existing?.name ?? '',
     icon: iconKey(existing?.icon ?? null),
@@ -264,16 +272,21 @@ function Form({ existing }: { existing?: HabitRow }) {
         label={f.reminder}
         note={f.reminderNote}
         value={v.reminderTime !== null}
-        onChange={(on) =>
-          set({ reminderTime: on ? (existing?.reminderTime ?? DEFAULT_REMINDER) : null })
-        }
+        onChange={(on) => {
+          set({ reminderTime: on ? (existing?.reminderTime ?? DEFAULT_REMINDER) : null });
+          if (on) void ensurePermission();
+        }}
       />
       {v.reminderTime !== null ? (
-        <TimeStepper
-          label={f.reminderTime}
-          value={toMinutes(v.reminderTime)}
-          onChange={(min) => set({ reminderTime: formatMinutes(min) })}
-        />
+        <>
+          <TimeStepper
+            label={f.reminderTime}
+            value={toMinutes(v.reminderTime)}
+            onChange={(min) => set({ reminderTime: formatMinutes(min) })}
+          />
+          <QuietNote at={toMinutes(v.reminderTime)} quiet={quiet} />
+          <PermissionHint />
+        </>
       ) : null}
 
       <Button

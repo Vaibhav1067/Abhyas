@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useDatabase } from '@/db/client';
 import { useFocusKeeper } from '@/features/focus/useFocusKeeper';
+import { useReminderSync } from '@/features/reminders/useReminderSync';
 import { ensureTodayTargets, useSettings } from '@/features/settings/repo';
 import { runAutoBackup } from '@/services/backup';
 import { useUiStore } from '@/store/ui';
@@ -41,6 +42,7 @@ function Root() {
   }, [loaded, settings.theme, setThemePref]);
   // keep the splash up until the stored theme is applied, so a Night user never sees Paper flash
   const ready = loaded && themeLoaded;
+  useReminderSync(ready && settings.onboarded);
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
@@ -61,6 +63,7 @@ function Root() {
           <Stack.Screen name="train" />
           <Stack.Screen name="code" />
           <Stack.Screen name="plan" />
+          <Stack.Screen name="insights" />
           <Stack.Screen name="gallery" />
         </Stack.Protected>
         <Stack.Protected guard={!settings.onboarded}>
