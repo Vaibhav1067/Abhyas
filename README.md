@@ -56,9 +56,9 @@ midnight and time zones.
 update or a restored backup never creates duplicates.
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#F3F0E8", "primaryTextColor": "#111111", "primaryBorderColor": "#111111", "lineColor": "#8A8478", "fontFamily": "sans-serif"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#F3F0E8", "primaryTextColor": "#111111", "primaryBorderColor": "#111111", "lineColor": "#8A8478", "edgeLabelBackground": "#F3F0E8", "fontFamily": "sans-serif"}}}%%
 flowchart LR
-  S["Screens<br/>src/app, src/features"] --> R["Queries and writes<br/>features/*/repo.ts, ops.ts"]
+  S["Screens<br/>src/app, src/features"] --> R["Queries and writes<br/>repo.ts<br/>ops.ts"]
   S --> D["Pure logic<br/>src/domain"]
   R <--> DB[("SQLite<br/>Drizzle")]
   W["Home screen widgets"] -- tap --> T["Headless task<br/>src/widgets"]
@@ -142,7 +142,7 @@ docs/          product spec and design system
 The main tables. Settings, water, body weight, cardio, saved meals and weekly reviews are left out to keep it readable.
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#F3F0E8", "primaryTextColor": "#111111", "primaryBorderColor": "#111111", "lineColor": "#8A8478", "tertiaryColor": "#FFFFFF", "attributeBackgroundColorOdd": "#FFFFFF", "attributeBackgroundColorEven": "#F3F0E8", "fontFamily": "sans-serif"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#F3F0E8", "primaryTextColor": "#111111", "primaryBorderColor": "#111111", "lineColor": "#8A8478", "edgeLabelBackground": "#F3F0E8", "tertiaryColor": "#FFFFFF", "attributeBackgroundColorOdd": "#FFFFFF", "attributeBackgroundColorEven": "#F3F0E8", "fontFamily": "sans-serif"}}}%%
 erDiagram
   direction LR
   programs ||--o{ program_days : has
