@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
+import { useSpoken } from './spoken';
 import { Text } from './Text';
 
 export type Bar = { value: number; goal: number; hit: boolean };
@@ -23,6 +24,7 @@ type Props = {
  */
 export function BarChart({ data, xLabels, height = 180, accessibilityLabel }: Props) {
   const { c } = useTheme();
+  const spoken = useSpoken(accessibilityLabel, 'image');
   const [width, setWidth] = useState(0);
   const max = Math.max(1, ...data.map((d) => Math.max(d.value, d.goal))) * 1.1;
   const slot = data.length ? width / data.length : 0;
@@ -30,7 +32,7 @@ export function BarChart({ data, xLabels, height = 180, accessibilityLabel }: Pr
   const y = (v: number) => height - (v / max) * height;
 
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+    <View {...spoken}>
       <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {width > 0 && (
           <Canvas style={StyleSheet.absoluteFill}>

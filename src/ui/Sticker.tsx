@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { type StyleProp, StyleSheet, Text as RNText, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -14,6 +14,9 @@ import Animated, {
 import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { font, maxFontScale, motion } from '@/theme/tokens';
+
+import { useSpoken } from './spoken';
+import { useFocused } from './useFocused';
 
 type Props = {
   label: string;
@@ -35,13 +38,17 @@ export function Sticker({
   label,
   variant = 'paper',
   tilt = -8,
-  slap = true,
+  slap: slapIt = true,
   delay = 400,
   size = 72,
   style,
 }: Props) {
   const { c, name } = useTheme();
   const reduceMotion = useReducedMotion();
+  const spoken = useSpoken(label);
+  // earned behind another screen: already stuck when you get here, and no haptic out of nowhere
+  const [seen] = useState(useFocused());
+  const slap = slapIt && seen;
   const s = useSharedValue(slap ? 0 : 1);
   const r = useSharedValue(slap && !reduceMotion ? tilt - 14 : tilt);
 
@@ -74,8 +81,7 @@ export function Sticker({
   const cutout = variant === 'cutout';
   return (
     <Animated.View
-      accessible
-      accessibilityLabel={label}
+      {...spoken}
       style={[
         cutout
           ? [

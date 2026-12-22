@@ -2,7 +2,7 @@ import { ArrowRight, type Icon } from 'phosphor-react-native';
 import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { bento, type ColorTokens } from '@/theme/tokens';
+import { bento, type ColorTokens, space } from '@/theme/tokens';
 
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
@@ -66,7 +66,7 @@ export function Button({
       accessibilityState={{ disabled }}
       style={[styles.tile, { backgroundColor: c[tone] }, disabled && styles.disabled, style]}
     >
-      <Text variant="verb" color={onTone}>
+      <Text variant="verb" color={onTone} style={styles.label}>
         {label}
       </Text>
       <ArrowRight size={20} weight="bold" color={c[onTone]} />
@@ -77,13 +77,16 @@ export function Button({
 const styles = StyleSheet.create({
   circle: { alignItems: 'center', justifyContent: 'center' },
   tile: {
-    height: 60,
+    minHeight: 60,
     borderRadius: bento.radius,
     borderCurve: 'continuous',
     paddingHorizontal: 18,
+    paddingVertical: space.xs,
+    gap: space.xs,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  label: { flexShrink: 1 },
   disabled: { opacity: 0.4 },
 });

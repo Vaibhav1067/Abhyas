@@ -26,6 +26,7 @@ import { useToday } from '@/utils/useToday';
 
 import { Card } from './components/Card';
 import { type HistoryRow, logPastWorkout, useActivePlan, useDoneSets, useHistory } from './repo';
+import { kg } from './useNow';
 
 const WEEKS = 18;
 const MAX_DAYS_AGO = 60;
@@ -153,7 +154,7 @@ export function HistoryScreen() {
             return { value, goal: LOW_WEEKLY_SETS, hit: value >= LOW_WEEKLY_SETS };
           })}
           xLabels={MUSCLE_GROUPS.map((g) => strings.groups[g])}
-          accessibilityLabel={h.muscleLabel}
+          accessibilityLabel={`${h.muscleLabel}: ${MUSCLE_GROUPS.map((g) => `${strings.groups[g]} ${groups.get(g) ?? 0}`).join(', ')}`}
         />
       </Card>
       {shownDay ? (
@@ -180,7 +181,11 @@ export function HistoryScreen() {
                 dayLabel(volumes[0].day, today),
                 dayLabel(volumes[volumes.length - 1].day, today),
               ]}
-              accessibilityLabel={h.dayVolumeLabel(shownDay.name)}
+              accessibilityLabel={strings.progress.trend(
+                h.dayVolumeLabel(shownDay.name),
+                kg(volumes[0].volumeKg),
+                kg(volumes[volumes.length - 1].volumeKg),
+              )}
             />
           ) : (
             <Text variant="body" color="ink2" style={styles.chart}>
@@ -199,6 +204,13 @@ export function HistoryScreen() {
     <Row
       title={item.dayName ?? h.free}
       subtitle={h.row(dayLabel(item.day, today), item.sets)}
+      accessibilityLabel={[
+        item.dayName ?? h.free,
+        h.row(dayLabel(item.day, today), item.sets),
+        item.prs && h.prs(item.prs),
+      ]
+        .filter(Boolean)
+        .join(', ')}
       trailing={
         item.prs ? (
           <Text variant="label" color="alertText">

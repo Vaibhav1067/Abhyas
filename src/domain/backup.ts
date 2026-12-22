@@ -140,6 +140,19 @@ export function autoBackupName(at: number): string {
   return `abhyas-auto-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.json`;
 }
 
+export type SafetyCopy = { name: string; at: number };
+
+/** The automatic backups among a folder's file names, newest first, with the time in each name. */
+export const safetyCopies = (names: readonly string[]): SafetyCopy[] =>
+  names
+    .flatMap((name) => {
+      const m = /^abhyas-auto-(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)(\d\d)\.json$/.exec(name);
+      if (!m) return [];
+      const [y, mo, d, h, min, s] = m.slice(1).map(Number);
+      return [{ name, at: new Date(y, mo - 1, d, h, min, s).getTime() }];
+    })
+    .sort((a, b) => b.at - a.at);
+
 /**
  * Which auto-backup files to delete so only `keep` remain: the one just written always stays
  * (even if the clock went back and it sorts oldest), plus the newest others.

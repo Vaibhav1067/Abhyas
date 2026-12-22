@@ -55,7 +55,12 @@ export function TodayScreen() {
     switch (key) {
       case 'protein':
         return (
-          <ProteinTile fuel={board.fuel} rows={rows} onQuickAdd={() => sheet.current?.present()} />
+          <ProteinTile
+            fuel={board.fuel}
+            today={today}
+            rows={rows}
+            onQuickAdd={() => sheet.current?.present()}
+          />
         );
       case 'dsa':
         return <DsaTile dsa={board.dsa} rows={rows} />;

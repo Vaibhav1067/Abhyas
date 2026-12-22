@@ -66,6 +66,7 @@ export function SplitOverviewScreen() {
             />
           ))}
           <Chip
+            role="button"
             label={o.newProgram}
             selected={false}
             onPress={() => router.push('/train/program')}
@@ -110,11 +111,13 @@ export function SplitOverviewScreen() {
                         {([-1, 1] as const).map((dir) => (
                           <PressableScale
                             key={dir}
-                            hitSlop={4}
                             disabled={i + dir < 0 || i + dir >= ordered.length}
                             accessibilityLabel={(dir < 0 ? o.moveUp : o.moveDown)(d.name)}
                             onPress={() => attempt(() => moveProgramDay(d.id, dir))}
-                            style={styles.icon}
+                            style={[
+                              styles.icon,
+                              (i + dir < 0 || i + dir >= ordered.length) && styles.off,
+                            ]}
                           >
                             {dir < 0 ? (
                               <ArrowUp size={18} weight="bold" color={c.ink2} />
@@ -139,7 +142,15 @@ export function SplitOverviewScreen() {
           </Section>
 
           <Section label={o.weeklySets}>
-            <BentoTile tone="sessionTile" rows={2} accessibilityLabel={o.weeklySets}>
+            <BentoTile
+              tone="sessionTile"
+              rows={2}
+              accessibilityLabel={[
+                o.weeklySets,
+                ...MUSCLE_GROUPS.map((g) => `${strings.groups[g]} ${o.sets(sets[g])}`),
+                low ? o.low(strings.groups[low]) : o.balanced,
+              ].join(', ')}
+            >
               <View style={styles.groups}>
                 {MUSCLE_GROUPS.map((g) => (
                   <View key={g} style={styles.group}>
@@ -186,7 +197,8 @@ export function SplitOverviewScreen() {
 const styles = StyleSheet.create({
   dim: { opacity: 0.45 },
   moves: { flexDirection: 'row' },
-  icon: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  off: { opacity: 0.25 },
   groups: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs },
   group: { width: '33%' },
   bottom: { marginTop: 'auto' },

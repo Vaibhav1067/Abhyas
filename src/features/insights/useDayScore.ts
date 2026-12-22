@@ -9,6 +9,7 @@ import {
   tasksAmount,
   workoutAmount,
 } from '@/domain/dayscore';
+import { wholeGrams } from '@/domain/fuel';
 import { useDsaPlan } from '@/features/code/repo';
 import { useProteinByDay } from '@/features/fuel/repo';
 import { useSettings } from '@/features/settings/repo';
@@ -47,7 +48,7 @@ export function useDayScore(day: DayKey): DayScore {
       {
         protein: modules.protein
           ? {
-              done: protein.totals.find((t) => t.day === day)?.proteinG ?? 0,
+              done: wholeGrams(protein.totals.find((t) => t.day === day)?.proteinG ?? 0),
               of: goals.proteinGoalG,
             }
           : null,

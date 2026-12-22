@@ -22,6 +22,7 @@ import {
 
 import { motion } from '@/theme/tokens';
 
+import { useIdleMotion } from './useFocused';
 import { useIdleClock } from './useIdleClock';
 
 /** The canvas overhangs the tile so the blur never eats the liquid's sides and bottom. */
@@ -43,12 +44,10 @@ const SHEEN_DEPTH = 46;
 function useTilt(enabled: boolean): SharedValue<number> {
   const tilt = useSharedValue(0);
   useEffect(() => {
-    if (!enabled) {
-      tilt.set(0);
-      return;
-    }
+    if (!enabled) return;
     Accelerometer.setUpdateInterval(60);
-    let filtered = 0;
+    // from where it stands: coming back to a screen must not level the liquid first
+    let filtered = tilt.get();
     const sub = Accelerometer.addListener(({ x }) => {
       const lean = Platform.OS === 'ios' ? x : -x;
       filtered += (lean - filtered) * 0.15;
@@ -91,7 +90,7 @@ export function LavaFill({ level, color, surfaceColor, sheenColor, blobs = 2 }: 
     lv.set(reduceMotion ? to : withSpring(to, motion.liquid));
   }, [level, reduceMotion, lv]);
 
-  const tilt = useTilt(!reduceMotion);
+  const tilt = useTilt(useIdleMotion());
 
   const surfaceY = (x: number, time: number, base: number, lean: number) => {
     'worklet';

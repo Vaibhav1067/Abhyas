@@ -7,6 +7,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
 import { DotNumber } from './DotNumber';
+import { Spoken, useSpoken } from './spoken';
 import { Text } from './Text';
 
 type Props = {
@@ -37,6 +38,7 @@ export function LineChart({
   accessibilityLabel,
 }: Props) {
   const { c } = useTheme();
+  const spoken = useSpoken(accessibilityLabel, 'image');
   const [width, setWidth] = useState(0);
   const [scrub, setScrub] = useState<number | null>(null);
 
@@ -78,7 +80,7 @@ export function LineChart({
   );
 
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+    <View {...spoken}>
       <GestureDetector gesture={pan}>
         <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
           {width > 0 && (
@@ -131,7 +133,10 @@ export function LineChart({
                 { left: Math.min(Math.max(x(scrub) - 40, 0), Math.max(width - 80, 0)) },
               ]}
             >
-              <DotNumber value={format(data[scrub])} size={24} />
+              {/* the chart's label speaks for it */}
+              <Spoken value>
+                <DotNumber value={format(data[scrub])} size={24} />
+              </Spoken>
             </View>
           )}
         </View>

@@ -1,6 +1,6 @@
 import type { Icon } from 'phosphor-react-native';
 import { Children, Fragment, type ReactNode, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type AccessibilityActionEvent, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -10,6 +10,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { type ColorTokens, space } from '@/theme/tokens';
 
 import { PressableScale } from './PressableScale';
+import { Spoken } from './spoken';
 import { Text } from './Text';
 
 /**
@@ -63,6 +64,8 @@ type RowProps = {
   /** revealed by swiping left */
   actions?: SwipeAction[];
   subtitleColor?: keyof ColorTokens;
+  /** replaces "title, subtitle, trailing"; needed when `trailing` is a component that shows a value */
+  accessibilityLabel?: string;
 };
 
 /** A 56 px list row: optional bold icon or leading slot, title (+ subtitle), trailing value. */
@@ -75,18 +78,18 @@ export function Row({
   onPress,
   actions,
   subtitleColor = 'ink2',
+  accessibilityLabel,
 }: RowProps) {
   const { c } = useTheme();
   const swipe = useRef<SwipeableMethods>(null);
 
-  const body = (
-    <PressableScale
-      disabled={!onPress}
-      onPress={onPress}
-      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
-      // opaque only when it has to cover swipe actions, so rows also sit on tiles
-      style={[styles.row, actions?.length ? { backgroundColor: c.bg } : null]}
-    >
+  const label =
+    accessibilityLabel ??
+    [title, subtitle, typeof trailing === 'string' && trailing].filter(Boolean).join(', ');
+  // opaque only when it has to cover swipe actions, so rows also sit on tiles
+  const style = [styles.row, actions?.length ? { backgroundColor: c.bg } : null];
+  const content = (
+    <>
       {leading}
       {Glyph && <Glyph size={22} weight="bold" color={c.ink} />}
       <View style={styles.text}>
@@ -106,7 +109,24 @@ export function Row({
       ) : (
         trailing
       )}
+    </>
+  );
+  // a screen reader can't swipe a row open, so the same actions sit in its actions menu
+  const a11yActions = {
+    accessibilityLabel: label,
+    accessibilityActions: actions?.map((a) => ({ name: a.label, label: a.label })),
+    onAccessibilityAction: (e: AccessibilityActionEvent) =>
+      actions?.find((a) => a.label === e.nativeEvent.actionName)?.onPress(),
+  };
+  const body = onPress ? (
+    <PressableScale onPress={onPress} {...a11yActions} style={style}>
+      {content}
     </PressableScale>
+  ) : (
+    // plain text, not a disabled button; controls in `trailing` keep their own focus
+    <View accessible {...a11yActions} style={style}>
+      <Spoken value>{content}</Spoken>
+    </View>
   );
 
   if (!actions?.length) return body;

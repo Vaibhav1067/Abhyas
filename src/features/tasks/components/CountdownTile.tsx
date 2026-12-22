@@ -46,7 +46,7 @@ export function CountdownTile({ task, now, look }: Props & { look: keyof typeof 
       <Text variant="label" color={l.meta} numberOfLines={1}>
         {wide ? `${label} · ${due}` : due}
       </Text>
-      <Text variant="verb" color={l.title} numberOfLines={wide ? 1 : 2}>
+      <Text variant="verb" color={l.title} numberOfLines={2}>
         {task.title}
       </Text>
       <View style={styles.bottom}>

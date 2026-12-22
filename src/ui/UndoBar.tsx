@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -41,8 +41,21 @@ export function UndoBar({
   const insets = useSafeAreaInsets();
   useEffect(() => {
     if (!state) return;
-    const t = setTimeout(onDone, SHOW_MS);
-    return () => clearTimeout(t);
+    let live = true;
+    let t = setTimeout(onDone, SHOW_MS);
+    // Android's "time to take action" setting: longer for people who need it to reach Undo
+    AccessibilityInfo.getRecommendedTimeoutMillis(SHOW_MS).then(
+      (ms) => {
+        if (!live || !(ms > SHOW_MS)) return;
+        clearTimeout(t);
+        t = setTimeout(onDone, ms);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
   }, [state, onDone]);
   if (!state) return null;
   return (
@@ -57,12 +70,12 @@ export function UndoBar({
       accessibilityLiveRegion="polite"
     >
       <View style={[styles.bar, { backgroundColor: c.inkTile }]}>
-        <Text variant="body" color="onInkTile" numberOfLines={1} style={styles.message}>
+        <Text variant="body" color="onInkTile" numberOfLines={2} style={styles.message}>
           {state.message}
         </Text>
         <PressableScale
           haptic
-          hitSlop={10}
+          hitSlop={14}
           accessibilityLabel={strings.fuel.undo}
           onPress={() => {
             state.undo();

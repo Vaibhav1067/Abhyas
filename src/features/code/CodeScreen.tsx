@@ -117,7 +117,7 @@ export function CodeScreen() {
           </Text>
           <View style={styles.bottom}>
             <DotNumber value={pc.perDay.toFixed(1)} size={38} color="onTile" />
-            <Text variant="caption" color="onTile" numberOfLines={1}>
+            <Text variant="caption" color="onTile" numberOfLines={2}>
               {status}
             </Text>
           </View>
@@ -125,7 +125,7 @@ export function CodeScreen() {
         <BentoTile
           rows={2}
           onPress={log}
-          accessibilityLabel={strings.code.log}
+          accessibilityLabel={`${strings.code.log}, ${s.todayDone} ${strings.code.todayOf(pc.todayTarget)}`}
           breathe={s.todayDone < pc.todayTarget}
         >
           <Text variant="label" color="onTile2">
@@ -185,7 +185,7 @@ export function CodeScreen() {
         <BentoTile
           tone="sessionTile"
           onPress={() => router.push('/code/revisit')}
-          accessibilityLabel={strings.code.revisit}
+          accessibilityLabel={`${strings.code.revisit}, ${strings.code.revisitDue(due)}`}
         >
           <Text variant="label" color="onSession2">
             {strings.code.revisit}
@@ -196,7 +196,7 @@ export function CodeScreen() {
         </BentoTile>
         <BentoTile
           onPress={() => router.push('/code/topics')}
-          accessibilityLabel={strings.code.topics}
+          accessibilityLabel={`${strings.code.topics}, ${strings.code.weakTopics(s.weak)}`}
         >
           <Text variant="label" color="onTile2">
             {strings.code.topics}
@@ -210,7 +210,7 @@ export function CodeScreen() {
         <BentoTile
           tone="habitTile"
           onPress={() => router.push('/code/sheet')}
-          accessibilityLabel={strings.code.sheet}
+          accessibilityLabel={`${strings.code.sheet}, ${strings.sheet.progress(s.sheetDone, sheet.length)}`}
         >
           <Text variant="label" color="onTile2">
             {strings.code.sheet}

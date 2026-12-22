@@ -1,7 +1,7 @@
 /** The only door from Fuel screens to the DB: live hooks + writes bound to the app db. */
 import { and, asc, desc, eq, gte, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import { db } from '@/db/client';
 import * as schema from '@/db/schema';
@@ -61,7 +61,12 @@ export type EntryRow = typeof schema.foodEntries.$inferSelect & {
 };
 
 /** A day's live food entries with their food and serving names, oldest first. */
-export function useDayEntries(day: DayKey): { entries: EntryRow[]; loaded: boolean } {
+export function useDayEntries(day: DayKey): {
+  entries: EntryRow[];
+  loaded: boolean;
+  /** `entries` really are `day`'s: after `day` changes, the query shows the old rows for a moment */
+  fresh: boolean;
+} {
   const { data, updatedAt } = useLiveQuery(
     db
       .select({
@@ -92,7 +97,10 @@ export function useDayEntries(day: DayKey): { entries: EntryRow[]; loaded: boole
       })),
     [data],
   );
-  return { entries, loaded: updatedAt !== undefined };
+  const [asked, setAsked] = useState({ day, staleAt: updatedAt });
+  if (asked.day !== day) setAsked({ day, staleAt: updatedAt });
+  const fresh = asked.day === day && updatedAt !== asked.staleAt;
+  return { entries, loaded: updatedAt !== undefined, fresh };
 }
 
 /** Millilitres drunk on a day. */

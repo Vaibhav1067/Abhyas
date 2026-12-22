@@ -306,6 +306,17 @@ export function bySlot<T extends { mealSlot: MealSlot }>(entries: T[]): Record<M
 export const lastDays = (last: DayKey, n: number): DayKey[] =>
   Array.from({ length: n }, (_, i) => addDays(last, i - n + 1));
 
+/** The whole number shown for a protein total. The nudge keeps a float sum like 119.4999… at 119.5. */
+export const wholeGrams = (grams: number) => Math.round(grams + 1e-6);
+
+/** Grams still to eat, in the whole numbers on screen (a goal averaged over days is rounded too). */
+export const proteinLeft = (grams: number, goalG: number) =>
+  Math.max(0, Math.round(goalG) - wholeGrams(grams));
+
+/** The one "goal met" rule: 119.6 of 120 g reads as 120, so it counts. A 0 goal is never met. */
+export const proteinMet = (grams: number, goalG: number) =>
+  goalG > 0 && proteinLeft(grams, goalG) === 0;
+
 export type HistoryDay = { day: DayKey; proteinG: number; goalG: number; hit: boolean };
 
 /**
@@ -321,7 +332,7 @@ export function proteinHistory(
   return days.map((day) => {
     const proteinG = round1(byDay.get(day) ?? 0);
     const goalG = goalOn(day);
-    return { day, proteinG, goalG, hit: goalG > 0 && proteinG >= goalG };
+    return { day, proteinG, goalG, hit: proteinMet(proteinG, goalG) };
   });
 }
 

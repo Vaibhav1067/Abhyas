@@ -260,7 +260,7 @@ export function AddFoodScreen() {
                 tone="proteinTile"
                 rows={1}
                 onPress={addMatch}
-                accessibilityLabel={`${strings.fuel.parsed}: ${match.food.name}`}
+                accessibilityLabel={`${strings.fuel.parsed}: ${match.food.name}, ${describeAmount(match.quantity, match.serving.label, match.grams)}, ${formatQty(matchProtein)} ${strings.fuel.gProtein}`}
               >
                 <Text variant="label" color="onTile2">
                   {strings.fuel.parsed}

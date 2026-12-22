@@ -82,6 +82,7 @@ export function SummaryScreen() {
             key={n}
             role="radio"
             label={String(n)}
+            accessibilityLabel={strings.summary.energyLevel(n)}
             selected={workout.energy === n}
             onPress={() =>
               attempt(() => setWorkoutMeta(workout.id, { energy: workout.energy === n ? null : n }))
@@ -118,5 +119,6 @@ const styles = StyleSheet.create({
   header: { marginTop: space.xs, marginBottom: space.xs },
   bottom: { marginTop: 'auto' },
   section: { marginTop: space.md },
-  sticker: { position: 'absolute', top: 8, right: 8 },
+  // beside the number: at the top it covered the tile's label
+  sticker: { position: 'absolute', bottom: 12, right: 8 },
 });

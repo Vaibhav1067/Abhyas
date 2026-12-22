@@ -90,6 +90,7 @@ export function RevisitScreen() {
                   <Chip
                     role="button"
                     label={r.nailed}
+                    accessibilityLabel={`${r.nailed}, ${logTitle(item)}`}
                     selected
                     onPress={() => review(item, 'nailed')}
                     style={styles.flex}
@@ -97,6 +98,7 @@ export function RevisitScreen() {
                   <Chip
                     role="button"
                     label={r.struggled}
+                    accessibilityLabel={`${r.struggled}, ${logTitle(item)}`}
                     selected={false}
                     onPress={() => review(item, 'struggled')}
                     style={styles.flex}

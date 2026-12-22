@@ -67,6 +67,7 @@ function Detail({ habit }: { habit: HabitRow }) {
   const [picked, setDay] = useState<DayKey | null>(null);
   const day = picked ?? today;
   const { current, best, frozen, held, completion } = habitStats(habit, today, habitFreezes);
+  const heat = habitHeat(habit, today, HEAT_WEEKS);
   const stats = [
     { label: s.current, value: current, spoken: streakText(habit, current) },
     { label: s.best, value: best, spoken: streakText(habit, best) },
@@ -136,8 +137,8 @@ function Detail({ habit }: { habit: HabitRow }) {
         </Text>
         <View style={styles.bottom}>
           <Heatmap
-            levels={habitHeat(habit, today, HEAT_WEEKS)}
-            accessibilityLabel={s.heat(HEAT_WEEKS)}
+            levels={heat}
+            accessibilityLabel={s.heatLabel(HEAT_WEEKS, heat.filter((n) => n > 0).length)}
           />
         </View>
       </BentoTile>

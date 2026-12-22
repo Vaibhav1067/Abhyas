@@ -11,6 +11,7 @@ import { attempt, done } from '@/features/fuel/attempt';
 import { dayLabel } from '@/features/fuel/components/DayHeader';
 import { BackHeader } from '@/features/settings/components/Section';
 import { useSettings } from '@/features/settings/repo';
+import { haptics } from '@/services/haptics';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { bento, space } from '@/theme/tokens';
@@ -21,6 +22,8 @@ import { Field } from '@/ui/Field';
 import { Sheet, type SheetRef } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { UndoBar, type UndoState, undoState } from '@/ui/UndoBar';
+import { useFocused } from '@/ui/useFocused';
+import { useToday } from '@/utils/useToday';
 
 import { type CardAction, ExerciseCard, setLabels } from './components/ExerciseCard';
 import { RestBar } from './components/RestBar';
@@ -48,7 +51,9 @@ import {
 } from './repo';
 import { startRest, stopRest } from './restTimer';
 import { clock, useNow } from './useNow';
-import { dayKey } from '@/utils/dates';
+
+/** One array for "no previous session", so a card without one doesn't re-render. */
+const NO_SETS: SetRow[] = [];
 
 const NEXT_TYPE: Record<SetType, SetType> = {
   normal: 'warmup',
@@ -58,7 +63,7 @@ const NEXT_TYPE: Record<SetType, SetType> = {
 };
 
 function SessionClock({ startedAt }: { startedAt: number }) {
-  const now = useNow(1000);
+  const now = useNow(1000, useFocused());
   const t = clock(now - startedAt);
   return <DotNumber value={t} size={34} accessibilityLabel={`${strings.workout.elapsed} ${t}`} />;
 }
@@ -102,6 +107,7 @@ function QuickLogForm({ item, onDone }: { item: WorkoutExerciseView; onDone: () 
           if (!q || !fits) return;
           const pr = attempt(() => quickLog(item.id, q));
           if (pr === undefined) return;
+          if (pr) haptics.success();
           onDone();
         }}
       />
@@ -117,10 +123,11 @@ function QuickLogForm({ item, onDone }: { item: WorkoutExerciseView; onDone: () 
 export function WorkoutScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const today = useToday();
   const { settings } = useSettings();
   const { id: editId } = useLocalSearchParams<{ id?: string }>();
   const { workout: running, loaded: runLoaded } = useActiveWorkout();
-  const { workout, exercises } = useWorkout(editId ?? running?.id);
+  const { workout, exercises, loaded } = useWorkout(editId ?? running?.id);
   // only an explicit id is an edit: the live workout turns 'done' on Finish and must not be tidied
   const pastEdit = !!editId && workout?.status === 'done';
   const pastId = pastEdit ? workout.id : null;
@@ -304,10 +311,12 @@ export function WorkoutScreen() {
         keyboardShouldPersistTaps="handled"
         initialNumToRender={4}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 120 }]}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <ExerciseCard
             item={item}
-            previous={previous.get(item.exerciseId) ?? []}
+            first={index === 0}
+            last={index === exercises.length - 1}
+            previous={previous.get(item.exerciseId) ?? NO_SETS}
             canWarmUp={item.id === warmUpId && !item.sets.some((s) => s.setType === 'warmup')}
             onTick={onTick}
             onEdit={onEdit}
@@ -323,7 +332,7 @@ export function WorkoutScreen() {
             <BackHeader
               title={
                 pastEdit
-                  ? strings.workout.editTitle(dayLabel(workout.day, dayKey()))
+                  ? strings.workout.editTitle(dayLabel(workout.day, today))
                   : strings.workout.title
               }
             />
@@ -360,13 +369,15 @@ export function WorkoutScreen() {
           </View>
         }
         ListEmptyComponent={
-          <EmptyState
-            note={strings.workout.empty}
-            onPress={() =>
-              workout &&
-              router.push({ pathname: '/train/library', params: { mode: 'add', id: workout.id } })
-            }
-          />
+          // `workout` too: while the running one is looked up, an empty id counts as loaded
+          loaded && workout ? (
+            <EmptyState
+              note={strings.workout.empty}
+              onPress={() =>
+                router.push({ pathname: '/train/library', params: { mode: 'add', id: workout.id } })
+              }
+            />
+          ) : undefined
         }
         ListFooterComponent={
           workout ? (
@@ -434,7 +445,8 @@ export function WorkoutScreen() {
           <View />
         )}
       </Sheet>
-      <UndoBar state={undo} onDone={clearUndo} overTabBar={false} />
+      {/* the rest bar sits where a tab bar would: clear it the same way */}
+      <UndoBar state={undo} onDone={clearUndo} overTabBar={!pastEdit && !!settings.restTimer} />
     </View>
   );
 }

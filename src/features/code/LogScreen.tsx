@@ -30,7 +30,6 @@ import { Field } from '@/ui/Field';
 import { HairlineList, Row } from '@/ui/HairlineList';
 import { Screen } from '@/ui/Screen';
 import { clock, useNow } from '@/features/train/useNow';
-import { dayKey } from '@/utils/dates';
 import { useToday } from '@/utils/useToday';
 
 import { logTitle } from './format';
@@ -204,6 +203,7 @@ function Form({ existing, initial, problems, tags }: FormProps) {
               key={k}
               role="radio"
               label={k}
+              accessibilityLabel={`${f.confidence} ${k}`}
               selected={v.confidence === Number(k)}
               // tapping the chosen one clears it: confidence is optional
               onPress={() => set({ confidence: v.confidence === Number(k) ? null : Number(k) })}
@@ -293,6 +293,7 @@ export function LogScreen() {
     slug?: string;
     title?: string;
   }>();
+  const today = useToday();
   const existing = useLog(params.id);
   const problems = useProblems();
   const { tags, loaded: tagsLoaded } = useTags();
@@ -308,7 +309,7 @@ export function LogScreen() {
     title: known ? known.title : (params.title ?? ''),
     difficulty: known?.difficulty ?? 'medium',
     tags: (problemId && tags.get(problemId)) || [],
-    day: existing?.day ?? dayKey(),
+    day: existing?.day ?? today,
     status: existing?.status ?? 'solved_alone',
     language: existing?.language ?? profile?.dsaLanguage ?? goalDefaults.dsaLanguage,
     timeMin: existing?.timeMin ?? null,

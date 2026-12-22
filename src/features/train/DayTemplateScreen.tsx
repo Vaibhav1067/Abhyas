@@ -28,29 +28,36 @@ import {
 
 const t = strings.dayTemplate;
 
-const ItemCard = memo(function ItemCard({ item, next }: { item: DayItem; next?: DayItem }) {
+const ItemCard = memo(function ItemCard({
+  item,
+  next,
+  first,
+}: {
+  item: DayItem;
+  next?: DayItem;
+  first: boolean;
+}) {
   const { c } = useTheme();
   const [notes, setNotes] = useState(item.notes ?? '');
   const timed = item.type === 'duration' || item.type === 'distance_duration';
   const linked = !!next && item.supersetGroup !== null && next.supersetGroup === item.supersetGroup;
   const save = (p: Parameters<typeof updateTemplateExercise>[1]) =>
     attempt(() => updateTemplateExercise(item.id, p));
-  const icon = (label: string, Glyph: typeof Trash, onPress: () => void, show = true) =>
-    show ? (
-      <PressableScale
-        haptic
-        hitSlop={4}
-        accessibilityLabel={label}
-        onPress={onPress}
-        style={styles.icon}
-      >
-        <Glyph size={20} weight="bold" color={c.ink2} />
-      </PressableScale>
-    ) : null;
+  const icon = (label: string, Glyph: typeof Trash, onPress: () => void, off = false) => (
+    <PressableScale
+      haptic
+      disabled={off}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[styles.icon, off && styles.off]}
+    >
+      <Glyph size={20} weight="bold" color={c.ink2} />
+    </PressableScale>
+  );
   return (
     <View style={[styles.card, { backgroundColor: c.tile }]}>
       <View style={styles.head}>
-        <View style={styles.flex}>
+        <View style={styles.name}>
           {item.supersetGroup !== null ? (
             <Text variant="label" color="alertText">
               {t.supersetLabel(item.supersetGroup)}
@@ -60,22 +67,31 @@ const ItemCard = memo(function ItemCard({ item, next }: { item: DayItem; next?: 
             {item.name}
           </Text>
         </View>
-        {icon(t.moveUp(item.name), ArrowUp, () => attempt(() => moveTemplateExercise(item.id, -1)))}
-        {icon(t.moveDown(item.name), ArrowDown, () =>
-          attempt(() => moveTemplateExercise(item.id, 1)),
+        {icon(
+          t.moveUp(item.name),
+          ArrowUp,
+          () => attempt(() => moveTemplateExercise(item.id, -1)),
+          first,
         )}
         {icon(
-          linked ? t.unlink : t.superset,
-          linked ? LinkBreak : LinkSimple,
-          () => {
-            try {
-              toggleSupersetWithNext(item.id);
-            } catch {
-              Alert.alert(t.supersetTooBig);
-            }
-          },
-          !!next,
+          t.moveDown(item.name),
+          ArrowDown,
+          () => attempt(() => moveTemplateExercise(item.id, 1)),
+          !next,
         )}
+        {next
+          ? icon(
+              `${linked ? t.unlink : t.superset}, ${item.name}`,
+              linked ? LinkBreak : LinkSimple,
+              () => {
+                try {
+                  toggleSupersetWithNext(item.id);
+                } catch {
+                  Alert.alert(t.supersetTooBig);
+                }
+              },
+            )
+          : null}
         {icon(t.remove(item.name), Trash, () => attempt(() => removeTemplateExercise(item.id)))}
       </View>
       <Text variant="label" color="ink2">
@@ -153,7 +169,9 @@ export function DayTemplateScreen() {
         keyboardShouldPersistTaps="handled"
         initialNumToRender={3}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 96 }]}
-        renderItem={({ item, index }) => <ItemCard item={item} next={items[index + 1]} />}
+        renderItem={({ item, index }) => (
+          <ItemCard item={item} next={items[index + 1]} first={index === 0} />
+        )}
         ListHeaderComponent={<BackHeader title={day?.name ?? ''} />}
         ListEmptyComponent={loaded ? <EmptyState note={t.empty} onPress={add} /> : undefined}
         ListFooterComponent={
@@ -173,7 +191,9 @@ const styles = StyleSheet.create({
     padding: bento.pad,
     gap: space.xs,
   },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 2 },
-  flex: { flex: 1, gap: 2 },
-  icon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  // the actions wrap under the name, as on the live workout's cards
+  head: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' },
+  name: { width: '100%', gap: 2 },
+  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  off: { opacity: 0.25 },
 });

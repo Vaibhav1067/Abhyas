@@ -3,7 +3,6 @@ import Animated, {
   cancelAnimation,
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withRepeat,
   withSequence,
@@ -12,22 +11,24 @@ import Animated, {
 
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { useIdleMotion } from './useFocused';
+
 const SIZE = 6;
 
-/** A 6 px red dot that blinks once a second: "this is live, today". Steady under reduce motion. */
+/** A 6 px red dot that blinks once a second: "this is live, today". Steady under reduce motion and off screen. */
 export function LiveDot() {
   const { c } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const idle = useIdleMotion();
   const o = useSharedValue(1);
   useEffect(() => {
-    if (reduceMotion) return;
+    if (!idle) return;
     const ease = { duration: 500, easing: Easing.inOut(Easing.quad) };
     o.set(withRepeat(withSequence(withTiming(0.15, ease), withTiming(1, ease)), -1));
     return () => {
       cancelAnimation(o);
       o.set(1);
     };
-  }, [o, reduceMotion]);
+  }, [o, idle]);
   const blink = useAnimatedStyle(() => ({ opacity: o.get() }));
   return (
     <Animated.View

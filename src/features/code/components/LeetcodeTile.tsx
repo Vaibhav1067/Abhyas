@@ -73,7 +73,8 @@ export function LeetcodeTile({
 
   return (
     <>
-      <BentoTile rows={2} accessibilityLabel={strings.leetcode.label}>
+      {/* no label on the tile: it would hide the Sync button from TalkBack */}
+      <BentoTile rows={2}>
         <View style={styles.top}>
           <Text variant="label" color="onTile2">
             {strings.leetcode.label}
@@ -135,7 +136,7 @@ export function LeetcodeTile({
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  chip: { minHeight: 36 },
+  chip: { minHeight: 44 },
   bottom: { marginTop: 'auto', gap: 2 },
   section: { marginTop: space.sm },
 });

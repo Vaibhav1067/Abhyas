@@ -16,18 +16,12 @@ import { HabitIcon } from './HabitIcon';
 const s = strings.habits;
 const DOT = 9;
 
-/** Monday to Sunday: lit when done, a snowflake when frozen, today ringed. */
+/** Monday to Sunday: lit when done, a snowflake when frozen, today ringed. The row's label says it. */
 function WeekDots({ habit, today, frozen }: { habit: Habit; today: DayKey; frozen: Set<DayKey> }) {
   const { c } = useTheme();
-  const days = weekOf(today);
   return (
-    <View
-      style={styles.dots}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={s.weekLabel(days.filter((d) => isDone(habit, d)).length)}
-    >
-      {days.map((d) =>
+    <View style={styles.dots}>
+      {weekOf(today).map((d) =>
         frozen.has(d) ? (
           <Snowflake key={d} size={DOT + 3} weight="bold" color={c.onTile} />
         ) : (
@@ -75,6 +69,7 @@ export function HabitRow({ habit, today, freezes, onOpen, onStep }: Props) {
     progress,
     s.streakLabel(streak),
     held && s.heldShort,
+    s.weekLabel(weekOf(today).filter((d) => isDone(habit, d)).length),
   ]
     .filter(Boolean)
     .join(', ');

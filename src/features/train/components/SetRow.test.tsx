@@ -35,13 +35,13 @@ describe('SetRow', () => {
     expect(screen.getByText('60 × 10')).toBeTruthy();
     expect(screen.getByText('62.5')).toBeTruthy();
     expect(screen.getByText('8')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText(strings.workout.tick('1')));
+    await fireEvent.press(screen.getByLabelText('Log set 1, 62.5 kg, 8 reps'));
     expect(h.onTick).toHaveBeenCalledTimes(1);
   });
 
   it('opens the editor from the values and cycles the set type from the number', async () => {
     const h = await renderRow();
-    await fireEvent.press(screen.getByLabelText(strings.workout.editSet('1')));
+    await fireEvent.press(screen.getByLabelText('Edit set 1, 62.5 kg, 8 reps'));
     expect(h.onEdit).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByLabelText(/^Set 1, Working$/));
     expect(h.onCycleType).toHaveBeenCalledTimes(1);
@@ -49,7 +49,7 @@ describe('SetRow', () => {
 
   it('a done set reads as done; a record earns the sticker', async () => {
     await renderRow({ completed: true, isPrWeight: true });
-    expect(screen.getByLabelText(strings.workout.untick('1')).props.accessibilityState).toEqual({
+    expect(screen.getByLabelText('Undo set 1, 62.5 kg, 8 reps').props.accessibilityState).toEqual({
       checked: true,
     });
     expect(screen.getByLabelText(strings.stickers.newBest)).toBeTruthy();

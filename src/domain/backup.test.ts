@@ -8,6 +8,7 @@ import {
   buildBackup,
   type ColumnSpec,
   parseBackup,
+  safetyCopies,
   SCHEMA_VERSION,
 } from './backup';
 
@@ -125,6 +126,14 @@ describe('auto backup', () => {
 
   it('names files by local time so they sort', () => {
     expect(autoBackupName(now)).toBe('abhyas-auto-2026-12-17-090500.json');
+  });
+
+  it('lists copies newest first with the time from the name, ignoring other files', () => {
+    const older = autoBackupName(now - 60_000);
+    expect(safetyCopies([older, 'notes.json', 'abhyas-auto-x.json', autoBackupName(now)])).toEqual([
+      { name: autoBackupName(now), at: now },
+      { name: older, at: now - 60_000 },
+    ]);
   });
 
   it('prunes all but the newest, ignoring other files', () => {

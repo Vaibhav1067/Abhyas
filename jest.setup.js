@@ -45,3 +45,13 @@ jest.mock('react-native-reanimated', () => {
     LinearTransition: layout,
   };
 });
+
+// Every screen is the one in front; a test that needs otherwise overrides the mock. (The real hook
+// throws outside a route tree.)
+jest.mock('@/ui/useFocused', () => {
+  const useFocused = jest.fn(() => true);
+  return {
+    useFocused,
+    useIdleMotion: () => useFocused() && !require('react-native-reanimated').useReducedMotion(),
+  };
+});

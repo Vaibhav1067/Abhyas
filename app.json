@@ -20,7 +20,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": ["android.permission.USE_EXACT_ALARM"]
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
@@ -42,7 +43,92 @@
       "./plugins/with-short-cxx-path",
       "expo-sqlite",
       "expo-sharing",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/bricolage-grotesque/500Medium/BricolageGrotesque_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/bricolage-grotesque/800ExtraBold/BricolageGrotesque_800ExtraBold.ttf",
+            "./node_modules/@expo-google-fonts/doto/900Black/Doto_900Black.ttf",
+            "./node_modules/@expo-google-fonts/permanent-marker/400Regular/PermanentMarker_400Regular.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "ProteinDial",
+              "label": "Protein",
+              "description": "Protein so far, with one-tap logging.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/proteindial.png"
+            },
+            {
+              "name": "Chronograph",
+              "label": "Chronograph",
+              "description": "Protein, water and DSA at a glance.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/chronograph.png"
+            },
+            {
+              "name": "Rituals",
+              "label": "Rituals",
+              "description": "Tick today's habits from the home screen.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/rituals.png"
+            },
+            {
+              "name": "Climb",
+              "label": "The climb",
+              "description": "Problems and days left to your DSA target.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/climb.png"
+            },
+            {
+              "name": "Glass",
+              "label": "Glass",
+              "description": "Tap to add 250 ml of water.",
+              "minWidth": "40dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/glass.png"
+            },
+            {
+              "name": "QuickPad",
+              "label": "Quick pad",
+              "description": "Protein, water, a problem or a workout in one tap.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/quickpad.png"
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

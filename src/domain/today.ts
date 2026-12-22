@@ -142,9 +142,6 @@ export type BriefInput = {
   habitsLeft: number | null;
 };
 
-/** Grams still to eat, against the whole number the protein tile shows. */
-export const proteinLeft = (grams: number, goalG: number) => Math.max(0, goalG - Math.round(grams));
-
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** "Push day. 28 g of protein to go. Two problems, one review." */

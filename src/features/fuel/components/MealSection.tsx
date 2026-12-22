@@ -88,6 +88,13 @@ export const MealSection = memo(function MealSection({
               key={e.id}
               title={entryTitle(e)}
               subtitle={entrySubtitle(e, macros)}
+              accessibilityLabel={[
+                entryTitle(e),
+                entrySubtitle(e, macros),
+                `${Math.round(e.proteinG)} ${strings.fuel.gProtein}`,
+              ]
+                .filter(Boolean)
+                .join(', ')}
               actions={[
                 { icon: Trash, label: strings.fuel.deleteEntry, onPress: () => onDelete(e) },
               ]}

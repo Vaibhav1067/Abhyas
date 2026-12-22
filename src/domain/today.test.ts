@@ -13,7 +13,6 @@ import {
   habitsToday,
   longestStreak,
   moveSection,
-  proteinLeft,
   sectionOrder,
   SECTIONS,
   visibleSections,
@@ -168,12 +167,6 @@ describe('brief', () => {
     expect(brief(off)).toBe('A clear day.');
     expect(brief({ ...off, due: 0, habitsLeft: 0, dsa })).toBe('A clear day.');
   });
-});
-
-it('proteinLeft agrees with the rounded number on the tile', () => {
-  expect(proteinLeft(119.6, 120)).toBe(0);
-  expect(proteinLeft(119.4, 120)).toBe(1);
-  expect(proteinLeft(140, 120)).toBe(0);
 });
 
 describe('gymStreak', () => {

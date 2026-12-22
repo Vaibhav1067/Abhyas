@@ -7,6 +7,12 @@ import { AppState } from 'react-native';
  */
 export function useNow(everyMs = 1000, on = true): number {
   const [now, setNow] = useState(Date.now);
+  // switched on: the last tick may be minutes old, and a rest bar would flash "4:37" for a frame
+  const [wasOn, setWasOn] = useState(on);
+  if (wasOn !== on) {
+    setWasOn(on);
+    if (on) setNow(Date.now);
+  }
   useEffect(() => {
     if (!on) return;
     const tick = () => setNow(Date.now());

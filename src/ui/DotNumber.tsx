@@ -11,6 +11,8 @@ import Animated, {
 import { useTheme } from '@/theme/ThemeProvider';
 import { type ColorTokens, DOT_MIN_SIZE, font, maxFontScale, motion } from '@/theme/tokens';
 
+import { useSpoken } from './spoken';
+
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 type Props = {
@@ -24,10 +26,10 @@ type Props = {
 /** Doto dot-matrix numerals; each digit rolls like an odometer on a spring when the value changes. */
 export function DotNumber({ value, size = 40, color = 'ink', accessibilityLabel }: Props) {
   const { c } = useTheme();
-  const fontSize = Math.max(size, DOT_MIN_SIZE);
-  // RN scales text with the system font scale, so the roll distance must scale too
-  const lineHeight = Math.round(fontSize * 1.08);
-  const rollHeight = lineHeight * Math.min(PixelRatio.getFontScale(), maxFontScale);
+  // scaled here, not by the system: from Android 14 large text grows less than the font scale says,
+  // and the roll distance has to match the drawn digits exactly
+  const fontSize = Math.max(size, DOT_MIN_SIZE) * Math.min(PixelRatio.getFontScale(), maxFontScale);
+  const lineHeight = PixelRatio.roundToNearestPixel(fontSize * 1.08);
   const style = {
     fontFamily: font.dot,
     fontSize,
@@ -37,9 +39,10 @@ export function DotNumber({ value, size = 40, color = 'ink', accessibilityLabel 
     letterSpacing: -fontSize * 0.06,
   };
   const chars = String(value).split('');
+  const spoken = useSpoken(accessibilityLabel ?? String(value));
 
   return (
-    <View style={styles.row} accessible accessibilityLabel={accessibilityLabel ?? String(value)}>
+    <View style={styles.row} {...spoken}>
       {chars.map((ch, i) => {
         // key from the right so the ones column keeps its identity when the length changes
         const key = chars.length - i;
@@ -52,7 +55,7 @@ export function DotNumber({ value, size = 40, color = 'ink', accessibilityLabel 
               key={key}
               style={[
                 styles.point,
-                { height: rollHeight, width: px * 2.4, paddingBottom: fontSize * 0.2 },
+                { height: lineHeight, width: px * 2.4, paddingBottom: fontSize * 0.2 },
                 ch === ':' && { gap: fontSize * 0.28 },
               ]}
             >
@@ -62,9 +65,9 @@ export function DotNumber({ value, size = 40, color = 'ink', accessibilityLabel 
           );
         }
         return /\d/.test(ch) ? (
-          <Digit key={key} digit={Number(ch)} height={rollHeight} style={style} />
+          <Digit key={key} digit={Number(ch)} height={lineHeight} style={style} />
         ) : (
-          <RNText key={key} style={style} maxFontSizeMultiplier={maxFontScale}>
+          <RNText key={key} style={style} allowFontScaling={false}>
             {ch}
           </RNText>
         );
@@ -87,7 +90,7 @@ function Digit({ digit, height, style }: { digit: number; height: number; style:
     <View style={{ height, overflow: 'hidden' }}>
       <Animated.View style={roll}>
         {DIGITS.map((d) => (
-          <RNText key={d} style={style} maxFontSizeMultiplier={maxFontScale}>
+          <RNText key={d} style={style} allowFontScaling={false}>
             {d}
           </RNText>
         ))}

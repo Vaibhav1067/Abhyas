@@ -71,8 +71,8 @@ function MeasureForm({ onSaved }: { onSaved: () => void }) {
         label={strings.common.save}
         tone="sessionTile"
         onTone="onSession"
+        disabled={!any || MEASURE_KEYS.some(bad)}
         onPress={() => {
-          if (!any || MEASURE_KEYS.some(bad)) return;
           const out = Object.fromEntries(MEASURE_KEYS.map((k) => [k, num(k)]));
           if (attempt(() => saveMeasurements(out))) onSaved();
         }}
@@ -141,7 +141,11 @@ export function BodyScreen() {
             data={shown.map((p) => p.avg)}
             xLabels={[dayLabel(shown[0].day, today), dayLabel(shown[shown.length - 1].day, today)]}
             format={kg}
-            accessibilityLabel={b.averageLabel}
+            accessibilityLabel={strings.progress.trend(
+              b.averageLabel,
+              kg(shown[0].avg),
+              kg(shown[shown.length - 1].avg),
+            )}
           />
         ) : null}
       </Card>
@@ -173,7 +177,6 @@ export function BodyScreen() {
             label={b.measuresAdd}
             tone="bg"
             onTone="ink"
-            style={styles.flex}
             onPress={() => measureSheet.current?.present()}
           />
           {latest ? (
@@ -265,6 +268,6 @@ const styles = StyleSheet.create({
   top: { gap: bento.gap, marginBottom: space.xs },
   entries: { marginTop: space.md },
   sheet: { gap: space.sm },
-  buttons: { flexDirection: 'row', gap: space.xs },
-  flex: { flex: 1 },
+  // stacked: side by side the two labels don't fit a 360 dp phone
+  buttons: { gap: space.xs },
 });

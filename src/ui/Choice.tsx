@@ -40,7 +40,7 @@ export function Chip({
       onPress={onPress}
       style={[styles.chip, { backgroundColor: selected ? c.ink : c.tile }, style]}
     >
-      <Text variant="verb" color={selected ? 'bg' : 'ink'} numberOfLines={1}>
+      <Text variant="verb" color={selected ? 'bg' : 'ink'} numberOfLines={2} style={styles.label}>
         {label}
       </Text>
     </PressableScale>
@@ -120,6 +120,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  label: { textAlign: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   row: { flexDirection: 'row', gap: space.xs },
   segment: { flex: 1, paddingHorizontal: space.xs },

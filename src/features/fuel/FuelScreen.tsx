@@ -9,9 +9,12 @@ import {
   MEAL_SLOTS,
   type MealSlot,
   slotForHour,
+  proteinLeft,
   sumNutrients,
+  wholeGrams,
 } from '@/domain/fuel';
 import { useSettings } from '@/features/settings/repo';
+import { useNow } from '@/features/train/useNow';
 import { haptics } from '@/services/haptics';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -28,6 +31,7 @@ import { Stepper } from '@/ui/Stepper';
 import { Sticker } from '@/ui/Sticker';
 import { Headline, Text } from '@/ui/Text';
 import { UndoBar, type UndoState, undoState } from '@/ui/UndoBar';
+import { useGoalSticker } from '@/ui/useGoalSticker';
 import type { DayKey } from '@/utils/dates';
 import { useToday } from '@/utils/useToday';
 
@@ -61,12 +65,14 @@ export function FuelScreen() {
   const [picked, setPicked] = useState<DayKey | null>(null);
   // never a future day, and "today" follows the clock past midnight
   const day = picked && picked < today ? picked : today;
-  const slot = slotForHour(new Date().getHours());
+  // through useNow: the React Compiler would freeze a bare `new Date()` at mount, and dinner would
+  // be logged to breakfast on a tab that stays open all day
+  const slot = slotForHour(new Date(useNow(60_000)).getHours());
 
   const { settings } = useSettings();
-  const { entries, loaded } = useDayEntries(day);
+  const { entries, loaded, fresh } = useDayEntries(day);
   const waterMl = useDayWater(day);
-  const { goalsOn } = useGoalsOn();
+  const { goalsOn, loaded: goalsLoaded } = useGoalsOn();
   const goals = goalsOn(day);
   const totals = sumNutrients(entries);
   const slots = bySlot(entries);
@@ -141,7 +147,18 @@ export function FuelScreen() {
   const protein = totals.proteinG;
   const goal = goals.proteinGoalG;
   const level = goal > 0 ? protein / goal : 0;
-  const left = Math.max(0, Math.ceil(goal - protein));
+  const left = proteinLeft(protein, goal);
+  const goalSticker = useGoalSticker(
+    day,
+    wholeGrams(protein),
+    Math.round(goal),
+    fresh && goalsLoaded,
+  );
+  const macros = [
+    [strings.fuel.macros.kcal, totals.kcal],
+    [strings.fuel.macros.carbs, totals.carbsG],
+    [strings.fuel.macros.fat, totals.fatG],
+  ] as const;
   const waterGoal = goals.waterGoalMl;
   const waterLevel = waterGoal > 0 ? waterMl / waterGoal : 0;
   const submerged = waterLevel >= WATER_SWITCH;
@@ -153,7 +170,8 @@ export function FuelScreen() {
         <>
           <Sheet ref={quickSheet} title={strings.fuel.quickSheet}>
             <QuickProteinForm
-              key={`${day}-${slot}`}
+              // not the slot too: it follows the clock, and a half-typed amount must survive that
+              key={day}
               initialSlot={slot}
               onSubmit={onQuickProtein}
               textInput={BottomSheetTextInput}
@@ -218,7 +236,13 @@ export function FuelScreen() {
         <DayHeader day={day} today={today} onChange={setPicked} />
       </View>
       <View style={styles.header}>
-        <Headline>{left > 0 ? strings.fuel.title(left) : strings.fuel.goalMet}</Headline>
+        <Headline>
+          {!loaded || !goalsLoaded
+            ? strings.tabs.fuel
+            : left > 0
+              ? strings.fuel.title(left)
+              : strings.fuel.goalMet}
+        </Headline>
       </View>
 
       <BentoRow>
@@ -229,16 +253,23 @@ export function FuelScreen() {
           accessibilityLabel={`${strings.today.protein} ${Math.round(protein)} ${strings.fuel.goal(goal)}`}
         >
           <LavaFill level={level} color={c.lava} blobs={3} />
-          <Text variant="label" color="onTile2">
+          {/* a full tile covers its own label: 4 rows and 2 rows fill to it at different levels */}
+          <Text variant="label" color={level > 0.94 ? 'onLava' : 'onTile2'}>
             {strings.today.protein}
           </Text>
-          {left === 0 && protein > 0 ? (
-            <Sticker label={strings.stickers.goalMet} tilt={-6} style={styles.sticker} />
+          {goalSticker ? (
+            <Sticker
+              label={strings.stickers.goalMet}
+              tilt={-6}
+              slap={goalSticker === 'slap'}
+              style={styles.sticker}
+            />
           ) : null}
           <View style={styles.bottom}>
             <DotNumber
               value={Math.round(protein)}
-              size={72}
+              // three digits at 1.3× font scale still fit the half-width tile
+              size={protein >= 100 ? 64 : 72}
               color={level > 0.4 ? 'onLava' : 'onTile'}
             />
             <Text variant="label" color={level > 0.4 ? 'onLava' : 'onTile'}>
@@ -250,15 +281,11 @@ export function FuelScreen() {
       </BentoRow>
 
       {settings.macros ? (
-        <BentoTile accessibilityLabel={strings.settings.macros}>
+        <BentoTile
+          accessibilityLabel={macros.map(([l, v]) => `${l} ${Math.round(v ?? 0)}`).join(', ')}
+        >
           <View style={styles.macros}>
-            {(
-              [
-                [strings.fuel.macros.kcal, totals.kcal],
-                [strings.fuel.macros.carbs, totals.carbsG],
-                [strings.fuel.macros.fat, totals.fatG],
-              ] as const
-            ).map(([label, value]) => (
+            {macros.map(([label, value]) => (
               <View key={label} style={styles.macro}>
                 <Text variant="label" color="onTile2">
                   {label}
@@ -285,7 +312,7 @@ export function FuelScreen() {
             sheenColor={c.waterSheen}
             blobs={0}
           />
-          <Text variant="label" color="onTile2">
+          <Text variant="label" color={waterLevel > 0.89 ? 'onWater' : 'onTile2'}>
             {strings.fuel.water}
           </Text>
           <View style={[submerged ? styles.bottom : styles.underLabel, styles.inline]}>

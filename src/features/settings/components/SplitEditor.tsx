@@ -102,6 +102,7 @@ export function SplitEditor({ value, onChange }: { value: Split; onChange: (s: S
           {PRESETS.map((p) => (
             <Chip
               key={p.key}
+              role="radio"
               label={strings.split.presets[p.key]}
               selected={value.name === strings.split.presets[p.key]}
               onPress={() => onChange(applyPreset(value, p.key))}

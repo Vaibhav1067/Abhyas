@@ -11,6 +11,8 @@ import {
   parseFoodQuery,
   parseServingLabel,
   proteinHistory,
+  proteinLeft,
+  proteinMet,
   searchFoods,
   servingLabelFrom,
   singular,
@@ -305,6 +307,30 @@ describe('history', () => {
       (d) => (d === 'a' ? 120 : 0),
     );
     expect(h.map((x) => x.hit)).toEqual([true, false]);
+  });
+  it('counts a day that rounds to its own goal', () => {
+    const goals: Record<string, number> = { a: 120, b: 121, c: 120 };
+    const h = proteinHistory(
+      ['a', 'b', 'c'],
+      [
+        { day: 'a', proteinG: 119.6 },
+        { day: 'b', proteinG: 119.6 },
+        { day: 'c', proteinG: 119.4 },
+      ],
+      (d) => goals[d],
+    );
+    expect(h.map((x) => x.hit)).toEqual([true, false, false]);
+  });
+  it('left and met agree with the rounded number on screen', () => {
+    expect([119.6, 119.4, 140].map((g) => proteinLeft(g, 120))).toEqual([0, 1, 0]);
+    expect([119.6, 119.5 - 1e-13, 119.4].map((g) => proteinMet(g, 120))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    // a week's average goal
+    expect(proteinMet(120.4, 120.4)).toBe(true);
+    expect(proteinMet(5, 0)).toBe(false);
   });
   it('averages logged days only', () => {
     const h = proteinHistory(

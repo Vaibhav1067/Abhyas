@@ -42,12 +42,10 @@ export function RestBar({ endsAt }: { endsAt: number | null }) {
     </PressableScale>
   );
   return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={[styles.bar, { backgroundColor: c.tile, bottom: insets.bottom + space.xs }]}
-    >
+    <View style={[styles.bar, { backgroundColor: c.tile, bottom: insets.bottom + space.xs }]}>
       <View style={styles.time}>
-        <Text variant="label" color="ink2">
+        {/* only the label is live: on the bar, TalkBack would read every second out loud */}
+        <Text variant="label" color="ink2" accessibilityLiveRegion="polite">
           {strings.workout.rest}
         </Text>
         <DotNumber value={clock(left + 999)} size={30} accessibilityLabel={clock(left + 999)} />

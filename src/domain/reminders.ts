@@ -14,6 +14,7 @@ import {
   weekStart,
 } from '@/utils/dates';
 
+import { wholeGrams } from './fuel';
 import { isDayKey } from './goals';
 import { type HabitLite, isDone, isDue } from './habits';
 import { dailyAsk, pace, type PaceInput } from './pace';
@@ -176,8 +177,12 @@ export function planReminders(data: ReminderData, now: number): Reminder[] {
     }
 
     const eaten = i === 0 ? data.proteinG : 0;
-    if (modules.protein && prefs.protein.on && eaten < data.proteinGoalG * PROTEIN_SHARE) {
-      const soFar = Math.round(eaten);
+    if (
+      modules.protein &&
+      prefs.protein.on &&
+      wholeGrams(eaten) < data.proteinGoalG * PROTEIN_SHARE
+    ) {
+      const soFar = wholeGrams(eaten);
       const lines = [
         soFar > 0 ? s.proteinSoFar(soFar, data.proteinGoalG) : s.proteinNone(data.proteinGoalG),
       ];
@@ -185,7 +190,7 @@ export function planReminders(data: ReminderData, now: number): Reminder[] {
         (a, f) => (f.proteinG > (a?.proteinG ?? 0) ? f : a),
         null,
       );
-      const total = Math.round(eaten + (best?.proteinG ?? 0));
+      const total = wholeGrams(eaten + (best?.proteinG ?? 0));
       if (best && total > soFar) lines.push(s.proteinFood(best.name, best.amount, total));
       add('protein', day, prefs.protein.at, {
         title: s.protein,

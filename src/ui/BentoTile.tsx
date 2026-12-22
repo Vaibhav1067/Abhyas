@@ -1,22 +1,25 @@
 import { Children, type ReactNode, useEffect } from 'react';
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { PixelRatio, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { bento, type ColorTokens, motion } from '@/theme/tokens';
+import { bento, type ColorTokens, maxFontScale, motion } from '@/theme/tokens';
 
 import { PressableScale } from './PressableScale';
+import { Spoken } from './spoken';
+import { useIdleMotion } from './useFocused';
 
-/** Height of a tile spanning `rows` grid rows (gaps included). */
-export const rowsHeight = (rows: number) => rows * bento.row + (rows - 1) * bento.gap;
+/** Height of a tile spanning `rows` grid rows (gaps included). Rows grow with the system font size. */
+export const rowsHeight = (rows: number) =>
+  rows * bento.row * Math.max(1, Math.min(PixelRatio.getFontScale(), maxFontScale)) +
+  (rows - 1) * bento.gap;
 
 type Props = {
   children?: ReactNode;
@@ -47,10 +50,10 @@ export function BentoTile({
   style,
 }: Props) {
   const { c } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const idle = useIdleMotion();
   const s = useSharedValue(1);
   useEffect(() => {
-    if (!breathe || reduceMotion) return;
+    if (!breathe || !idle) return;
     s.set(
       withRepeat(
         withTiming(1.02, { duration: motion.breatheMs / 2, easing: Easing.inOut(Easing.sin) }),
@@ -62,7 +65,7 @@ export function BentoTile({
       cancelAnimation(s);
       s.set(1);
     };
-  }, [breathe, reduceMotion, s]);
+  }, [breathe, idle, s]);
   const breatheStyle = useAnimatedStyle(() => ({ transform: [{ scale: s.get() }] }));
 
   const surface = [
@@ -82,7 +85,7 @@ export function BentoTile({
     </PressableScale>
   ) : (
     <View style={surface} accessible={!!accessibilityLabel} accessibilityLabel={accessibilityLabel}>
-      {children}
+      <Spoken value={!!accessibilityLabel}>{children}</Spoken>
     </View>
   );
 

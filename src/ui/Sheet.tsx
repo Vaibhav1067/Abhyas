@@ -2,7 +2,7 @@ import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
   BottomSheetModal,
-  BottomSheetView,
+  BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
 import { useFocusEffect } from 'expo-router';
 import {
@@ -46,7 +46,10 @@ type Props = {
   children: ReactNode;
 };
 
-/** Bottom sheet on the screen background, a plain dim behind it (no blur). Open with ref.present(). */
+/**
+ * Bottom sheet on the screen background, a plain dim behind it (no blur). As tall as its content, up
+ * to the status bar; then it scrolls. Open with ref.present().
+ */
 export function Sheet({ ref, title, children }: Props) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -94,6 +97,7 @@ export function Sheet({ ref, title, children }: Props) {
       onChange={(index) => setOpen(index >= 0)}
       onDismiss={() => setOpen(false)}
       enableDynamicSizing
+      topInset={insets.top}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
       backdropComponent={Backdrop}
@@ -101,10 +105,15 @@ export function Sheet({ ref, title, children }: Props) {
       backgroundStyle={[styles.bg, { backgroundColor: c.bg }]}
       handleIndicatorStyle={[styles.grabber, { backgroundColor: c.ink }]}
     >
-      <BottomSheetView style={[styles.content, { paddingBottom: insets.bottom + space.lg }]}>
+      <BottomSheetScrollView
+        showsVerticalScrollIndicator={false}
+        // a tap on a button acts at once instead of only closing the keyboard
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.lg }]}
+      >
         <Headline variant="title">{title}</Headline>
         <View style={styles.body}>{children}</View>
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 }

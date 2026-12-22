@@ -64,24 +64,29 @@ export function SettingsScreen() {
     Number(settings.notifications.water.on) +
     Number(settings.notifications.deadlines.on);
 
+  const goal = profile?.proteinGoalG ?? goalDefaults.proteinGoalG;
+  const name = profile?.name || strings.settings.noName;
+  const s = strings.settings;
+
   return (
     <Screen>
       <BackHeader title={strings.settings.title} />
 
       <BentoRow>
-        <BentoTile rows={2} tone="proteinTile" onPress={() => router.push('/settings/goals')}>
+        <BentoTile
+          rows={2}
+          tone="proteinTile"
+          onPress={() => router.push('/settings/goals')}
+          accessibilityLabel={`${s.goalsTile}, ${name}, ${goal} ${strings.units.g}`}
+        >
           <Text variant="label" color="onTile2">
             {strings.settings.goalsTile}
           </Text>
           <Text variant="title" color="onTile" numberOfLines={2} style={styles.gap}>
-            {profile?.name || strings.settings.noName}
+            {name}
           </Text>
           <View style={styles.bottom}>
-            <DotNumber
-              value={profile?.proteinGoalG ?? goalDefaults.proteinGoalG}
-              size={40}
-              color="onTile"
-            />
+            <DotNumber value={goal} size={40} color="onTile" />
             <Text variant="label" color="onTile">
               {strings.units.g}
             </Text>
@@ -89,7 +94,17 @@ export function SettingsScreen() {
         </BentoTile>
         <BentoCol>
           {settings.modules.gym ? (
-            <BentoTile tone="sessionTile" onPress={() => router.push('/settings/split')}>
+            <BentoTile
+              tone="sessionTile"
+              onPress={() => router.push('/settings/split')}
+              accessibilityLabel={[
+                s.splitTile,
+                split?.name ?? s.noSplit,
+                split && strings.split.perWeek(trainingDaysPerWeek(split)),
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            >
               <Text variant="label" color="onSession2">
                 {strings.settings.splitTile}
               </Text>
@@ -103,7 +118,10 @@ export function SettingsScreen() {
               ) : null}
             </BentoTile>
           ) : null}
-          <BentoTile onPress={() => router.push('/settings/notifications')}>
+          <BentoTile
+            onPress={() => router.push('/settings/notifications')}
+            accessibilityLabel={`${s.notifyTile}, ${s.remindersOn(remindersOn)}`}
+          >
             <Text variant="label" color="onTile2">
               {strings.settings.notifyTile}
             </Text>
@@ -116,7 +134,11 @@ export function SettingsScreen() {
         </BentoCol>
       </BentoRow>
       <BentoRow>
-        <BentoTile tone="habitTile" onPress={() => router.push('/settings/today')}>
+        <BentoTile
+          tone="habitTile"
+          onPress={() => router.push('/settings/today')}
+          accessibilityLabel={`${s.todayTile}, ${s.todayTileNote}`}
+        >
           <Text variant="label" color="onTile2">
             {strings.settings.todayTile}
           </Text>
@@ -124,7 +146,10 @@ export function SettingsScreen() {
             {strings.settings.todayTileNote}
           </Text>
         </BentoTile>
-        <BentoTile onPress={() => router.push('/settings/score')}>
+        <BentoTile
+          onPress={() => router.push('/settings/score')}
+          accessibilityLabel={`${s.scoreTile}, ${s.scoreTileNote}`}
+        >
           <Text variant="label" color="onTile2">
             {strings.settings.scoreTile}
           </Text>
@@ -133,7 +158,11 @@ export function SettingsScreen() {
           </Text>
         </BentoTile>
       </BentoRow>
-      <BentoTile tone="dsaTile" onPress={() => router.push('/settings/backup')}>
+      <BentoTile
+        tone="dsaTile"
+        onPress={() => router.push('/settings/backup')}
+        accessibilityLabel={`${s.backupTile}, ${s.backupTileNote}`}
+      >
         <Text variant="label" color="onTile2">
           {strings.settings.backupTile}
         </Text>

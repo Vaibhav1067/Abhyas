@@ -124,6 +124,7 @@ export function BodyProteinFields({ form }: { form: GoalsFormApi }) {
               </Text>
               <PressableScale
                 haptic
+                hitSlop={4}
                 accessibilityLabel={strings.goals.useSuggested(suggested)}
                 onPress={() =>
                   form.setValue('proteinGoalG', String(suggested), {

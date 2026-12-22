@@ -13,6 +13,8 @@ import {
   type BackupProblem,
   buildBackup,
   parseBackup,
+  safetyCopies,
+  type SafetyCopy,
 } from '@/domain/backup';
 import {
   exportTables,
@@ -45,6 +47,12 @@ export type PickResult =
   | { kind: 'problem'; problem: BackupProblem; table?: string; column?: string }
   | { kind: 'ok'; backup: Backup };
 
+async function readBackup(file: File): Promise<PickResult> {
+  const parsed = parseBackup(await file.text(), { columns: TABLE_COLUMNS });
+  if (parsed.ok) return { kind: 'ok', backup: parsed.backup };
+  return { kind: 'problem', problem: parsed.problem, table: parsed.table, column: parsed.column };
+}
+
 /** Lets the user choose a file and validates it. Nothing is written yet. */
 export async function pickBackup(): Promise<PickResult> {
   const res = await DocumentPicker.getDocumentAsync({
@@ -52,22 +60,36 @@ export async function pickBackup(): Promise<PickResult> {
     copyToCacheDirectory: true,
   });
   if (res.canceled || !res.assets[0]) return { kind: 'cancelled' };
-  const text = await new File(res.assets[0].uri).text();
-  const parsed = parseBackup(text, { columns: TABLE_COLUMNS });
-  if (parsed.ok) return { kind: 'ok', backup: parsed.backup };
-  return { kind: 'problem', problem: parsed.problem, table: parsed.table, column: parsed.column };
+  return readBackup(new File(res.assets[0].uri));
 }
 
+const autoBackupDir = () => new Directory(Paths.document, 'backups');
+const autoBackupNames = () =>
+  autoBackupDir()
+    .list()
+    .flatMap((f) => (f instanceof File ? [f.name] : []));
+
+/** The automatic backups on this phone, newest first. Never throws. */
+export function listSafetyCopies(): SafetyCopy[] {
+  try {
+    return autoBackupDir().exists ? safetyCopies(autoBackupNames()) : [];
+  } catch (e) {
+    console.warn('[backup] listing safety copies failed', e);
+    return [];
+  }
+}
+
+/** Reads one of them whole and validates it, like a picked file. Nothing is written yet. */
+export const openSafetyCopy = (name: string) => readBackup(new File(autoBackupDir(), name));
+
 /**
- * Writes the current data to the app's backup folder and keeps only the newest few files.
- * Returns the time it was taken. A failed write leaves no half-written file behind.
+ * Writes the current data to the app's backup folder. Returns the time it was taken. A failed write leaves no half-written file behind.
  */
 async function writeAutoBackup(): Promise<number> {
   const now = Date.now();
-  const dir = new Directory(Paths.document, 'backups');
+  const dir = autoBackupDir();
   dir.create({ intermediates: true, idempotent: true });
-  const name = autoBackupName(now);
-  const file = new File(dir, name);
+  const file = new File(dir, autoBackupName(now));
   try {
     file.create({ overwrite: true });
     await file.write(backupJson());
@@ -75,9 +97,18 @@ async function writeAutoBackup(): Promise<number> {
     if (file.exists) file.delete();
     throw e;
   }
-  const names = dir.list().flatMap((f) => (f instanceof File ? [f.name] : []));
-  for (const old of autoBackupsToPrune(names, name)) new File(dir, old).delete();
   return now;
+}
+
+/** Keeps only the newest few copies, the one written `at` included. Never throws. */
+function pruneAutoBackups(at: number) {
+  try {
+    for (const old of autoBackupsToPrune(autoBackupNames(), autoBackupName(at)))
+      new File(autoBackupDir(), old).delete();
+  } catch (e) {
+    // an extra file is harmless, and the next copy prunes again
+    console.warn('[backup] pruning failed', e);
+  }
 }
 
 /**
@@ -87,7 +118,15 @@ async function writeAutoBackup(): Promise<number> {
  */
 async function withSafetyCopy(replace: () => void) {
   const at = await writeAutoBackup();
-  replace();
+  try {
+    replace();
+  } catch (e) {
+    // nothing changed, so this copy says nothing new; kept, it would push out an older one
+    new File(autoBackupDir(), autoBackupName(at)).delete();
+    throw e;
+  }
+  // only now: a restore that fails must not cost the user the copy they were restoring
+  pruneAutoBackups(at);
   setSetting('lastAutoBackupAt', at);
   // a timer from the backup's moment is long over, and its notification is gone
   setSetting('focusTimer', null);
@@ -108,7 +147,9 @@ export async function runAutoBackup(
 ) {
   if (!s.onboarded || !s.autoBackup || !autoBackupDue(s.lastAutoBackupAt, Date.now())) return;
   try {
-    setSetting('lastAutoBackupAt', await writeAutoBackup());
+    const at = await writeAutoBackup();
+    pruneAutoBackups(at);
+    setSetting('lastAutoBackupAt', at);
   } catch (e) {
     // a full disk must not stop the app opening; it simply tries again next launch
     console.warn('[backup] automatic backup failed', e);

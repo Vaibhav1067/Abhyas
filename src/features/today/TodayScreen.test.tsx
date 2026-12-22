@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import { settingDefaults } from '@/domain/settings';
@@ -6,6 +6,7 @@ import * as fuel from '@/features/fuel/repo';
 import * as habitsRepo from '@/features/habits/repo';
 import * as settingsRepo from '@/features/settings/repo';
 import * as train from '@/features/train/repo';
+import { haptics } from '@/services/haptics';
 import { strings } from '@/strings';
 import { dayKey } from '@/utils/dates';
 
@@ -32,7 +33,7 @@ jest.mock('@/features/settings/repo', () => ({
   setSetting: jest.fn(),
 }));
 jest.mock('@/features/fuel/repo', () => ({
-  useDayEntries: () => ({ entries: [], loaded: true }),
+  useDayEntries: jest.fn(() => ({ entries: [], loaded: true })),
   useDayWater: () => 0,
   useGoalsOn: () => ({
     goalsOn: () => ({ proteinGoalG: 120, waterGoalMl: 3000 }),
@@ -163,7 +164,37 @@ it('ticks a habit, and keeps finished ones behind "1 done"', async () => {
   await fireEvent.press(screen.getByLabelText(strings.habits.tick('Read')));
   expect(habitsRepo.stepHabit).toHaveBeenCalledWith('Read', dayKey(), 1, 1);
   expect(screen.queryByLabelText(strings.habits.tick('Walk'))).toBeNull();
-  await fireEvent.press(screen.getByLabelText(t.habitsDone(1)));
+  await fireEvent.press(screen.getByLabelText(`${t.habitsDone(1)}, ${t.show}`));
   expect(screen.getByLabelText(strings.habits.tick('Walk'))).toBeTruthy();
   expect(fuel.logQuickFood).not.toHaveBeenCalled();
+});
+
+it('crossing the protein goal slaps the sticker on once', async () => {
+  const eat = (...grams: number[]) =>
+    jest.mocked(fuel.useDayEntries).mockReturnValue({
+      entries: grams.map((proteinG) => ({ day: dayKey(), proteinG })),
+      loaded: true,
+    } as unknown as ReturnType<typeof fuel.useDayEntries>);
+  const success = jest.spyOn(haptics, 'success');
+  const sticker = () =>
+    screen.queryByText(strings.stickers.goalMet, { includeHiddenElements: true });
+  jest.useFakeTimers();
+  eat(90);
+  const view = await render(<TodayScreen />);
+  expect(sticker()).toBeNull();
+  // 119.6 of 120 g reads as 120, so it counts
+  eat(90, 29.6);
+  await view.rerender(<TodayScreen />);
+  await act(async () => jest.runOnlyPendingTimers());
+  expect(sticker()).toBeTruthy();
+  expect(screen.getByLabelText(new RegExp(`120 .*${strings.stickers.goalMet}`))).toBeTruthy();
+  expect(success).toHaveBeenCalledTimes(1);
+  await view.unmount();
+
+  // opened again: already there, no second haptic
+  await render(<TodayScreen />);
+  await act(async () => jest.runOnlyPendingTimers());
+  expect(sticker()).toBeTruthy();
+  expect(success).toHaveBeenCalledTimes(1);
+  jest.useRealTimers();
 });

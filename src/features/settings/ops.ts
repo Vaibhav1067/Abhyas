@@ -230,9 +230,9 @@ export function replaceAllData(d: SyncDb, tables: Tables) {
     }
     const broken = tx.all(sql`PRAGMA foreign_key_check`);
     if (broken.length) throw new Error(`backup breaks ${broken.length} foreign keys`);
+    // an older backup may predate newer bundled seed data; seed_meta says what it already has
+    runSeeds(tx);
   });
-  // an older backup may predate newer bundled seed data; seed_meta says what it already has
-  runSeeds(d);
 }
 
 /** Deletes all data, then restores the bundled seed data. Onboarding starts again. */

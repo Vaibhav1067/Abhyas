@@ -60,6 +60,7 @@ function Plates({
             ? [
                 <Chip
                   key={w}
+                  role="button"
                   label={strings.workout.use(fmt(w))}
                   selected={false}
                   onPress={() => onUse(w)}
@@ -239,6 +240,7 @@ export function SetSheet({ set, exercise, plates, onDuplicate, onRemove, onDone 
               key={r}
               role="radio"
               label={String(r)}
+              accessibilityLabel={`${w.rpe} ${r}`}
               selected={set.rpe === r}
               onPress={() => save({ rpe: r })}
             />
@@ -247,8 +249,8 @@ export function SetSheet({ set, exercise, plates, onDuplicate, onRemove, onDone 
       </View>
 
       <ChipRow>
-        <Chip label={w.duplicateSet} selected={false} onPress={onDuplicate} />
-        <Chip label={w.removeSet} selected={false} onPress={onRemove} />
+        <Chip role="button" label={w.duplicateSet} selected={false} onPress={onDuplicate} />
+        <Chip role="button" label={w.removeSet} selected={false} onPress={onRemove} />
       </ChipRow>
       <Button label={w.done} onPress={onDone} />
     </View>

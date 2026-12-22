@@ -40,6 +40,9 @@ export function ProgressScreen() {
     if (!s) return b;
     return !b || s.load > b.load || (s.load === b.load && s.reps > b.reps) ? s : b;
   }, null);
+  const line = shown.map((x) => (lifts ? x.bestE1rm : (x.bestSet?.load ?? 0)));
+  const trend = (label: string, values: number[]) =>
+    p.trend(label, kg(values[0]), kg(values[values.length - 1]));
   const axis = shown.length
     ? [dayLabel(shown[0].day, today), dayLabel(shown[shown.length - 1].day, today)]
     : [];
@@ -77,10 +80,10 @@ export function ProgressScreen() {
                 {lifts ? p.e1rm : p.topLoad}
               </Text>
               <LineChart
-                data={shown.map((x) => (lifts ? x.bestE1rm : (x.bestSet?.load ?? 0)))}
+                data={line}
                 xLabels={axis}
                 format={kg}
-                accessibilityLabel={lifts ? p.e1rmLabel(name) : p.topLoadLabel(name)}
+                accessibilityLabel={trend(lifts ? p.e1rmLabel(name) : p.topLoadLabel(name), line)}
               />
             </Card>
           ) : null}
@@ -92,7 +95,10 @@ export function ProgressScreen() {
               height={140}
               data={shown.map((x) => ({ value: x.volumeKg, goal: 0, hit: false }))}
               xLabels={axis}
-              accessibilityLabel={p.volumeLabel(name)}
+              accessibilityLabel={trend(
+                p.volumeLabel(name),
+                shown.map((x) => x.volumeKg),
+              )}
             />
           </Card>
         </View>

@@ -9,6 +9,7 @@ import { space } from '@/theme/tokens';
 
 import { DotNumber } from './DotNumber';
 import { PressableScale } from './PressableScale';
+import { Spoken } from './spoken';
 import { Text } from './Text';
 
 type Props = {
@@ -83,6 +84,7 @@ export function Stepper({
       accessibilityLabel={(dir > 0 ? strings.a11y.increase : strings.a11y.decrease)(
         accessibilityLabel,
       )}
+      accessibilityState={{ disabled: dir > 0 ? value >= max : value <= min }}
       hitSlop={8}
       onPress={() => nudge(dir)}
       onLongPress={() => hold(dir)}
@@ -110,7 +112,9 @@ export function Stepper({
     >
       {button(-1)}
       <View style={styles.value}>
-        <DotNumber value={format(value)} size={36} />
+        <Spoken value>
+          <DotNumber value={format(value)} size={36} />
+        </Spoken>
         {unit ? (
           <Text variant="label" color="ink2">
             {unit}

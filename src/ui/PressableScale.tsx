@@ -9,6 +9,8 @@ import Animated, {
 import { haptics } from '@/services/haptics';
 import { motion } from '@/theme/tokens';
 
+import { Spoken } from './spoken';
+
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 type Props = Omit<PressableProps, 'style'> & {
@@ -24,19 +26,21 @@ export function PressableScale({ style, onPressIn, onPressOut, haptic, ...rest }
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
 
   return (
-    <AnimatedPressable
-      accessibilityRole="button"
-      onPressIn={(e) => {
-        if (!reduceMotion) scale.set(withSpring(motion.pressScale, motion.spring));
-        if (haptic && !rest.disabled) haptics.tap();
-        onPressIn?.(e);
-      }}
-      onPressOut={(e) => {
-        scale.set(reduceMotion ? 1 : withSpring(1, motion.spring));
-        onPressOut?.(e);
-      }}
-      style={[style, animated]}
-      {...rest}
-    />
+    <Spoken value={!!rest.accessibilityLabel}>
+      <AnimatedPressable
+        accessibilityRole="button"
+        onPressIn={(e) => {
+          if (!reduceMotion) scale.set(withSpring(motion.pressScale, motion.spring));
+          if (haptic && !rest.disabled) haptics.tap();
+          onPressIn?.(e);
+        }}
+        onPressOut={(e) => {
+          scale.set(reduceMotion ? 1 : withSpring(1, motion.spring));
+          onPressOut?.(e);
+        }}
+        style={[style, animated]}
+        {...rest}
+      />
+    </Spoken>
   );
 }

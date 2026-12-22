@@ -29,6 +29,9 @@ type Props = {
   previous: SetRowData[];
   /** shown on the first barbell lift: add the warm-up ramp */
   canWarmUp: boolean;
+  /** ends of the list: nothing to move past */
+  first: boolean;
+  last: boolean;
   onTick: (set: SetRowData) => void;
   onEdit: (set: SetRowData) => void;
   onCycleType: (set: SetRowData) => void;
@@ -49,11 +52,22 @@ export function setLabels(list: readonly { setType: SetType }[]): string[] {
   });
 }
 
+/**
+ * The live query hands out new row objects for every card after each write; comparing the contents
+ * keeps one stepper tick from re-rendering the whole workout.
+ */
+const sameCard = (a: Props, b: Props) =>
+  (Object.keys(a) as (keyof Props)[]).every(
+    (k) => a[k] === b[k] || (k === 'item' && JSON.stringify(a.item) === JSON.stringify(b.item)),
+  );
+
 /** One exercise of the live workout: its sets, add set, note and a row of small actions. */
 export const ExerciseCard = memo(function ExerciseCard({
   item,
   previous,
   canWarmUp,
+  first,
+  last,
   onTick,
   onEdit,
   onCycleType,
@@ -86,7 +100,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   return (
     <View style={[styles.card, { backgroundColor: c.tile }]}>
       <View style={styles.head}>
-        <View style={styles.flex}>
+        <View style={styles.name}>
           {item.supersetGroup !== null ? (
             <Text variant="label" color="alertText">
               {strings.dayTemplate.supersetLabel(item.supersetGroup)}
@@ -105,10 +119,13 @@ export const ExerciseCard = memo(function ExerciseCard({
           <PressableScale
             key={key}
             haptic
-            hitSlop={4}
+            disabled={(key === 'up' && first) || (key === 'down' && last)}
             accessibilityLabel={`${label}, ${item.exercise.name}`}
             onPress={() => onAction(item, key)}
-            style={styles.icon}
+            style={[
+              styles.icon,
+              ((key === 'up' && first) || (key === 'down' && last)) && styles.off,
+            ]}
           >
             <Glyph size={20} weight="bold" color={key === 'warmups' ? c.alert : c.ink2} />
           </PressableScale>
@@ -142,6 +159,7 @@ export const ExerciseCard = memo(function ExerciseCard({
       </PressableScale>
       <Field
         label={w.note}
+        accessibilityLabel={`${w.note}, ${item.exercise.name}`}
         boxTone="bg"
         placeholder={w.notePlaceholder}
         value={note}
@@ -151,7 +169,7 @@ export const ExerciseCard = memo(function ExerciseCard({
       />
     </View>
   );
-});
+}, sameCard);
 
 const styles = StyleSheet.create({
   card: {
@@ -160,9 +178,11 @@ const styles = StyleSheet.create({
     padding: bento.pad,
     gap: space.xs,
   },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 2 },
-  flex: { flex: 1, gap: 2 },
-  icon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  // the actions wrap under the name: six 44 dp targets beside it left a long name a few letters
+  head: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' },
+  name: { width: '100%', gap: 2 },
+  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  off: { opacity: 0.25 },
   add: {
     minHeight: 44,
     borderRadius: 12,

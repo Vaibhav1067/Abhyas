@@ -3,7 +3,14 @@ import { Alert, StyleSheet, View } from 'react-native';
 
 import { APP_NAME } from '@/config/app';
 import { AUTO_BACKUPS_KEPT, type Backup, backupSummary } from '@/domain/backup';
-import { pickBackup, restoreBackup, shareBackup } from '@/services/backup';
+import {
+  listSafetyCopies,
+  openSafetyCopy,
+  pickBackup,
+  type PickResult,
+  restoreBackup,
+  shareBackup,
+} from '@/services/backup';
 import { haptics } from '@/services/haptics';
 import { strings } from '@/strings';
 import { space } from '@/theme/tokens';
@@ -27,6 +34,7 @@ export function BackupScreen() {
   const [preview, setPreview] = useState<Backup | null>(null);
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copies, setCopies] = useState(listSafetyCopies);
 
   async function run(task: () => Promise<void>) {
     setBusy(true);
@@ -37,6 +45,7 @@ export function BackupScreen() {
       console.warn('[backup]', e);
       setMessage({ text: s.failed, bad: true });
     } finally {
+      setCopies(listSafetyCopies());
       setBusy(false);
     }
   }
@@ -47,10 +56,10 @@ export function BackupScreen() {
       setMessage({ text: s.exported });
     });
 
-  const choose = () =>
+  const open = (read: () => Promise<PickResult>) =>
     run(async () => {
       setPreview(null);
-      const r = await pickBackup();
+      const r = await read();
       if (r.kind === 'problem') {
         const where = r.table ? ` ${s.problemAt(r.table, r.column)}` : '';
         setMessage({ text: s.problems(APP_NAME)[r.problem] + where, bad: true });
@@ -90,7 +99,7 @@ export function BackupScreen() {
       </Section>
 
       <Section label={s.importLabel} note={s.importNote}>
-        <Button label={s.importVerb} disabled={busy} onPress={choose} />
+        <Button label={s.importVerb} disabled={busy} onPress={() => open(pickBackup)} />
       </Section>
 
       {message ? (
@@ -100,6 +109,22 @@ export function BackupScreen() {
       ) : null}
 
       {preview ? <Preview backup={preview} busy={busy} onReplace={confirmRestore} /> : null}
+
+      <Section label={s.copies} note={s.copiesNote}>
+        {copies.length ? (
+          <HairlineList>
+            {copies.map(({ name, at }) => (
+              <Row
+                key={name}
+                title={when(at)}
+                onPress={busy ? undefined : () => open(() => openSafetyCopy(name))}
+              />
+            ))}
+          </HairlineList>
+        ) : (
+          <EmptyState note={s.copiesEmpty} rows={1} />
+        )}
+      </Section>
 
       <Section label={s.auto} note={s.autoNote(AUTO_BACKUPS_KEPT)}>
         <ToggleLine

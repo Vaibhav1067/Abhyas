@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { proteinMet } from '@/domain/fuel';
 import {
   type DailyData,
   daysIn,
@@ -98,7 +99,7 @@ export function TrendTile({ metric, data, range, buckets, today, proteinGoalOn }
               <BarChart
                 data={series.map((v, i) => {
                   const goal = goalOver(buckets[i]);
-                  return { value: v ?? 0, goal, hit: goal > 0 && (v ?? 0) >= goal };
+                  return { value: v ?? 0, goal, hit: proteinMet(v ?? 0, goal) };
                 })}
                 xLabels={[when(0), when(buckets.length - 1)]}
                 height={CHART_HEIGHT}

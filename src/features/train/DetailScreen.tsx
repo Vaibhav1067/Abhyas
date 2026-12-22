@@ -20,7 +20,6 @@ import { useToday } from '@/utils/useToday';
 
 import { setWorkoutDeleted, useWorkout, type WorkoutExerciseView } from './repo';
 import { Card } from './components/Card';
-import { kg } from './useNow';
 
 /** A finished workout: its numbers and every set, with Edit and Delete (spec §7.2 history). */
 export function DetailScreen() {
@@ -68,6 +67,7 @@ export function DetailScreen() {
         accessibilityRole="button"
         accessibilityLabel={item.exercise.name}
         accessibilityHint={strings.progress.open}
+        hitSlop={12}
       >
         <Text variant="verb">{item.exercise.name}</Text>
       </PressableScale>
@@ -110,7 +110,7 @@ export function DetailScreen() {
                   <Text variant="label" color="ink2">
                     {strings.summary.volume}
                   </Text>
-                  <DotNumber value={kg(summary.volumeKg)} size={34} />
+                  <DotNumber value={Math.round(summary.volumeKg)} size={34} />
                 </BentoTile>
               </BentoRow>
             ) : null}

@@ -143,8 +143,9 @@ describe('morning plan', () => {
 describe('protein nudge', () => {
   const protein = { on: true, at: 1140 };
   it('fires under 60% of the goal only; later days assume nothing logged', () => {
-    expect(days(plan({ protein }, { proteinG: 71.9 }))).toEqual(week);
-    expect(days(plan({ protein }, { proteinG: 72 }))).toEqual(week.slice(1));
+    expect(days(plan({ protein }, { proteinG: 71.4 }))).toEqual(week);
+    // reads as 72 of 120
+    expect(days(plan({ protein }, { proteinG: 71.6 }))).toEqual(week.slice(1));
   });
   it('suggests the best of the user’s own foods, or nothing', () => {
     const foods = [

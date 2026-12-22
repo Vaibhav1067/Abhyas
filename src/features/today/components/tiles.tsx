@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { formatQty } from '@/domain/fuel';
+import { formatQty, proteinMet, wholeGrams } from '@/domain/fuel';
 import { longestStreak, type Streak } from '@/domain/today';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -14,6 +14,8 @@ import { LavaFill } from '@/ui/LavaFill';
 import { Sticker } from '@/ui/Sticker';
 import { SummitMap } from '@/ui/SummitMap';
 import { Text } from '@/ui/Text';
+import { useGoalSticker } from '@/ui/useGoalSticker';
+import type { DayKey } from '@/utils/dates';
 
 import type { Board } from '../useTodayBoard';
 
@@ -22,16 +24,22 @@ type Rows = { rows: 1 | 2 };
 
 /** Text sitting low in a tile stays readable only while the liquid covers it. */
 const COVERED = 0.55;
+/** The same for the small unit line at the very bottom, and the label at the top of a 2-row tile. */
+const UNIT_COVERED = 0.15;
+const LABEL_COVERED = 0.89;
 
 export function ProteinTile({
   fuel,
+  today,
   rows,
   onQuickAdd,
-}: Rows & { fuel: Board['fuel']; onQuickAdd: () => void }) {
+}: Rows & { fuel: Board['fuel']; today: DayKey; onQuickAdd: () => void }) {
   const { c } = useTheme();
   const level = fuel.goalG > 0 ? fuel.grams / fuel.goalG : 0;
   const ink = level > COVERED ? 'onLava' : 'onTile';
-  const grams = Math.round(fuel.grams);
+  const grams = wholeGrams(fuel.grams);
+  const met = proteinMet(fuel.grams, fuel.goalG);
+  const sticker = useGoalSticker(today, grams, Math.round(fuel.goalG), fuel.ofToday);
   return (
     <BentoTile
       tone="proteinTile"
@@ -39,15 +47,29 @@ export function ProteinTile({
       clip
       onPress={() => router.navigate('/fuel')}
       onLongPress={onQuickAdd}
-      accessibilityLabel={`${t.protein} ${grams} ${t.grams(fuel.goalG)}, ${t.holdToAdd}`}
+      accessibilityLabel={[
+        `${t.protein} ${grams} ${t.grams(fuel.goalG)}`,
+        met && strings.stickers.goalMet,
+        t.holdToAdd,
+      ]
+        .filter(Boolean)
+        .join(', ')}
     >
       <LavaFill level={level} color={c.lava} />
-      <Text variant="label" color="onTile2">
+      <Text variant="label" color={level > LABEL_COVERED ? 'onLava' : 'onTile2'}>
         {t.protein}
       </Text>
+      {sticker ? (
+        <Sticker
+          label={strings.stickers.goalMet}
+          slap={sticker === 'slap'}
+          tilt={-6}
+          style={styles.goalMet}
+        />
+      ) : null}
       <View style={styles.bottom}>
         <DotNumber value={grams} size={64} color={ink} />
-        <Text variant="label" color={ink}>
+        <Text variant="label" color={level > UNIT_COVERED ? 'onLava' : 'onTile'}>
           {t.grams(fuel.goalG)}
         </Text>
       </View>
@@ -142,7 +164,7 @@ export function WaterTile({ fuel, rows }: Rows & { fuel: Board['fuel'] }) {
         // no rising blobs: one could float up into the number parked under the label
         blobs={0}
       />
-      <Text variant="label" color="onTile2">
+      <Text variant="label" color={level > LABEL_COVERED ? 'onWater' : 'onTile2'}>
         {t.water}
       </Text>
       <View style={[submerged ? styles.bottom : styles.underLabel, styles.inline]}>
@@ -191,6 +213,7 @@ const styles = StyleSheet.create({
   underLabel: { marginTop: space.xxs },
   inline: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   ridge: { position: 'absolute', right: 12, top: 12, bottom: 12, width: '56%' },
+  goalMet: { position: 'absolute', top: 30, right: 6 },
   onFire: { position: 'absolute', top: -12, right: -6 },
   club: { position: 'absolute', top: -16, right: -10 },
 });

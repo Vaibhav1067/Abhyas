@@ -16,6 +16,10 @@ import { strings } from '@/strings';
 import { fontAssets } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { Text } from '@/ui/Text';
+import { useWidgetRefresh } from '@/widgets/refresh';
+
+// a widget or notification link can start the app deep inside: Back then leads to the tabs
+export const unstable_settings = { anchor: '(tabs)' };
 
 SplashScreen.preventAutoHideAsync();
 // @gorhom/bottom-sheet 5.2 passes web-only dependency arrays to Reanimated hooks; harmless on native
@@ -43,6 +47,7 @@ function Root() {
   // keep the splash up until the stored theme is applied, so a Night user never sees Paper flash
   const ready = loaded && themeLoaded;
   useReminderSync(ready && settings.onboarded);
+  useWidgetRefresh();
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);

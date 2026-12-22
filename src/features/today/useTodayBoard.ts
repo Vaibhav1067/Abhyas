@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 
 import { solvedPerDay, solvedSplit } from '@/domain/code';
-import { proteinHistory, sumNutrients } from '@/domain/fuel';
+import { proteinHistory, proteinLeft, sumNutrients } from '@/domain/fuel';
 import { habitStats } from '@/domain/habits';
 import { volume } from '@/domain/lifting';
 import { dailyAsk, dsaStreak, pace } from '@/domain/pace';
@@ -11,7 +11,7 @@ import type { AppSettings } from '@/domain/settings';
 import { trainingDaysPerWeek } from '@/domain/split';
 import { todayView } from '@/domain/tasks';
 import { estimateMinutes } from '@/domain/templates';
-import { ahead, brief, gymStreak, habitsToday, proteinLeft, type Streak } from '@/domain/today';
+import { ahead, brief, gymStreak, habitsToday, type Streak } from '@/domain/today';
 import { useDsaPlan, useLogs, useRevisits } from '@/features/code/repo';
 import { attempt } from '@/features/fuel/attempt';
 import { useDayEntries, useDayWater, useGoalsOn, useProteinByDay } from '@/features/fuel/repo';
@@ -127,6 +127,8 @@ function useProtein(today: DayKey) {
     waterGoalMl: goals.waterGoalMl,
     streak,
     loaded: loaded && goalsLoaded && totalsLoaded,
+    // just past midnight the query still holds yesterday's entries for a moment
+    ofToday: loaded && goalsLoaded && entries.every((e) => e.day === today),
   };
 }
 

@@ -1,5 +1,5 @@
 /** The only door from Train screens to the DB: live hooks + writes bound to the app db. */
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo } from 'react';
 
@@ -280,9 +280,11 @@ export function usePreviousSets(exerciseIds: string[], before: number): Map<stri
   const { data } = useLiveQuery(
     db
       .select({ s: sets, exerciseId: we.exerciseId, workoutId: workouts.id })
-      .from(sets)
-      .innerJoin(we, eq(sets.workoutExerciseId, we.id))
-      .innerJoin(workouts, eq(we.workoutId, workouts.id))
+      // FROM workouts on purpose: a live query re-runs when its FROM table is written, and ticking
+      // or stepping a set would re-read every past set of the workout's exercises
+      .from(workouts)
+      .innerJoin(we, eq(we.workoutId, workouts.id))
+      .innerJoin(sets, eq(sets.workoutExerciseId, we.id))
       .where(
         and(
           inArray(we.exerciseId, key ? key.split(',') : ['']),
@@ -402,26 +404,21 @@ export function useHistory(): { list: HistoryRow[]; loaded: boolean } {
     db
       .select({
         workoutId: we.workoutId,
-        w: sets.isPrWeight,
-        e: sets.isPrE1rm,
-        r: sets.isPrReps,
+        sets: count(),
+        prs: sql<number>`sum(${sets.isPrWeight} or ${sets.isPrE1rm} or ${sets.isPrReps})`,
       })
       .from(sets)
       .innerJoin(we, eq(sets.workoutExerciseId, we.id))
-      .where(and(isNull(sets.deletedAt), isNull(we.deletedAt), eq(sets.completed, true))),
+      .where(and(isNull(sets.deletedAt), isNull(we.deletedAt), eq(sets.completed, true)))
+      .groupBy(we.workoutId),
   );
   const list = useMemo(() => {
-    const by = new Map<string, { sets: number; prs: number }>();
-    for (const r of counts.data ?? []) {
-      const c = by.get(r.workoutId) ?? { sets: 0, prs: 0 };
-      c.sets++;
-      if (r.w || r.e || r.r) c.prs++;
-      by.set(r.workoutId, c);
-    }
+    const by = new Map((counts.data ?? []).map((r) => [r.workoutId, r]));
     return (w.data ?? []).map(({ w: x, dayName }) => ({
       ...x,
       dayName,
-      ...(by.get(x.id) ?? { sets: 0, prs: 0 }),
+      sets: by.get(x.id)?.sets ?? 0,
+      prs: by.get(x.id)?.prs ?? 0,
     }));
   }, [w.data, counts.data]);
   return { list, loaded: w.updatedAt !== undefined };

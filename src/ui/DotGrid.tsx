@@ -11,6 +11,8 @@ import Animated, {
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorTokens } from '@/theme/tokens';
 
+import { useSpoken } from './spoken';
+
 type Props = {
   total: number;
   lit: number;
@@ -52,13 +54,9 @@ export function DotGrid({
   accessibilityLabel,
 }: Props) {
   const { c } = useTheme();
+  const spoken = useSpoken(accessibilityLabel ?? `${lit} of ${total}`, 'image');
   return (
-    <View
-      style={[styles.grid, { gap, width: columns * size + (columns - 1) * gap }]}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={accessibilityLabel ?? `${lit} of ${total}`}
-    >
+    <View style={[styles.grid, { gap, width: columns * size + (columns - 1) * gap }]} {...spoken}>
       {Array.from({ length: total }, (_, i) => (
         <View
           key={i}

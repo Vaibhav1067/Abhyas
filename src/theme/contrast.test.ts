@@ -31,10 +31,14 @@ const pairs: { fg: Key; bg: Key[]; min: number; why: string }[] = [
   { fg: 'onSession2', bg: ['sessionTile'], min: BODY, why: 'session meta label' },
   { fg: 'onSticker', bg: ['sticker'], min: BODY, why: 'paper sticker text' },
   { fg: 'onCutout', bg: ['cutout'], min: BODY, why: 'cut-out sticker caps (11 px)' },
-  { fg: 'onCta', bg: ['cta'], min: LARGE, why: 'arrow in the CTA circle' },
+  { fg: 'onCta', bg: ['cta'], min: BODY, why: 'verb on the CTA button, arrow in the circle' },
   { fg: 'onBar', bg: ['bar'], min: LARGE, why: 'active tab icon' },
   { fg: 'onBar2', bg: ['bar'], min: LARGE, why: 'inactive tab icons' },
-  { fg: 'streak', bg: ['inkTile'], min: LARGE, why: 'Doto streak number' },
+  { fg: 'streak', bg: ['inkTile'], min: BODY, why: 'Undo (17 px), Doto streak number' },
+  { fg: 'alert', bg: ['inkTile'], min: LARGE, why: 'live dot on the focus tile' },
+  { fg: 'accent', bg: ['tile'], min: LARGE, why: 'Day Score dots' },
+  { fg: 'ink2', bg: ['dotOff'], min: LARGE, why: 'thumb of a switched-off toggle' },
+  { fg: 'habitTile', bg: ['onTile'], min: LARGE, why: 'tick of the habit of the week' },
   { fg: 'alert', bg: ['bg', 'tile', 'map'], min: LARGE, why: 'live dot, climber, red dots' },
   { fg: 'onLava', bg: ['lava'], min: BODY, why: 'number + unit sitting in the lava' },
   {
@@ -46,7 +50,12 @@ const pairs: { fg: Key; bg: Key[]; min: number; why: string }[] = [
   { fg: 'bg', bg: ['ink'], min: BODY, why: 'verb on the ink tile button, active tab puck' },
   { fg: 'ink', bg: ['bg'], min: LARGE, why: 'active tab icon on the Paper puck' },
   { fg: 'trail', bg: ['map'], min: LARGE, why: 'summit trail' },
-  { fg: 'ink', bg: ['dotOff'], min: LARGE, why: 'lit dot beside an unlit one' },
+  {
+    fg: 'ink',
+    bg: ['dotOff'],
+    min: BODY,
+    why: 'partly done calendar day, lit dot beside an unlit one',
+  },
 ];
 
 /** rgba() tokens laid over the background: composite before measuring. */
