@@ -7,6 +7,7 @@ import { AppState, LogBox, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useDatabase } from '@/db/client';
+import { useFocusKeeper } from '@/features/focus/useFocusKeeper';
 import { ensureTodayTargets, useSettings } from '@/features/settings/repo';
 import { runAutoBackup } from '@/services/backup';
 import { useUiStore } from '@/store/ui';
@@ -34,6 +35,7 @@ function Root() {
   const setThemePref = useUiStore((s) => s.setThemePref);
   const themeLoaded = useUiStore((s) => s.themeLoaded);
   useTodayTargets();
+  useFocusKeeper();
   useEffect(() => {
     if (loaded) setThemePref(settings.theme);
   }, [loaded, settings.theme, setThemePref]);
@@ -58,6 +60,7 @@ function Root() {
           <Stack.Screen name="fuel" />
           <Stack.Screen name="train" />
           <Stack.Screen name="code" />
+          <Stack.Screen name="plan" />
           <Stack.Screen name="gallery" />
         </Stack.Protected>
         <Stack.Protected guard={!settings.onboarded}>

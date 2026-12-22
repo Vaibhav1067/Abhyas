@@ -28,7 +28,8 @@ import { Stepper } from '@/ui/Stepper';
 import { Sticker } from '@/ui/Sticker';
 import { Headline, Text } from '@/ui/Text';
 import { UndoBar, type UndoState, undoState } from '@/ui/UndoBar';
-import { dayKey, type DayKey } from '@/utils/dates';
+import type { DayKey } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { attempt, done } from './attempt';
 import { DayHeader } from './components/DayHeader';
@@ -56,7 +57,7 @@ const WATER_SWITCH = 0.44;
 /** Fuel: the protein lava lamp, quick adds, macros (optional), water, and the day's five meals. */
 export function FuelScreen() {
   const { c } = useTheme();
-  const today = dayKey();
+  const today = useToday();
   const [picked, setPicked] = useState<DayKey | null>(null);
   // never a future day, and "today" follows the clock past midnight
   const day = picked && picked < today ? picked : today;

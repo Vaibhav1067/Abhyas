@@ -21,7 +21,7 @@ import { Sheet, type SheetRef } from '@/ui/Sheet';
 import { Stepper } from '@/ui/Stepper';
 import { Text } from '@/ui/Text';
 import { UndoBar, type UndoState, undoState } from '@/ui/UndoBar';
-import { dayKey } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { Card } from './components/Card';
 import { BODY_KG, MEASURE_CM, MEASURE_KEYS, type MeasureKey } from './logs';
@@ -85,7 +85,7 @@ function MeasureForm({ onSaved }: { onSaved: () => void }) {
 export function BodyScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const today = dayKey();
+  const today = useToday();
   const { list, loaded } = useBodyWeights();
   const latest = useLatestMeasurements();
   const [weight, setWeight] = useState<number | null>(null);

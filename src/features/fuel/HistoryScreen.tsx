@@ -14,7 +14,8 @@ import { EmptyState } from '@/ui/EmptyState';
 import { HairlineList, Row } from '@/ui/HairlineList';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { dayKey, weekStart } from '@/utils/dates';
+import { weekStart } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { dayLabel } from './components/DayHeader';
 import { useGoalsOn, useProteinByDay, useProteinByFood } from './repo';
@@ -24,7 +25,7 @@ const RANGES = ['14', '30'] as const;
 /** Protein per day against each day's own goal, the 7-day average, goal hits, top sources. */
 export function HistoryScreen() {
   const [range, setRange] = useState<(typeof RANGES)[number]>('14');
-  const today = dayKey();
+  const today = useToday();
   const days = lastDays(today, Number(range));
   const { totals, loaded } = useProteinByDay(days[0], today);
   const { goalsOn } = useGoalsOn();

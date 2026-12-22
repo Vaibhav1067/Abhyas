@@ -10,7 +10,7 @@ import { bento, space } from '@/theme/tokens';
 import { EmptyState } from '@/ui/EmptyState';
 import { Row, Separator } from '@/ui/HairlineList';
 import { UndoBar } from '@/ui/UndoBar';
-import { dayKey } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { logSubtitle, logTitle } from './format';
 import { useLogs } from './repo';
@@ -20,7 +20,7 @@ import { useDeleteLog } from './useDeleteLog';
 export function LogsScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const today = dayKey();
+  const today = useToday();
   const { logs, loaded } = useLogs();
   const { undo, clearUndo, onDelete } = useDeleteLog();
 

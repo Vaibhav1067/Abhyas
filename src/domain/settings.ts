@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { focusConfigDefaults, focusConfigSchema, focusStateSchema } from './focus';
+
 /** Minutes after local midnight (0–1439): reminder times, quiet hours. */
 const minuteOfDay = z.number().int().min(0).max(1439);
 const reminder = z.object({ on: z.boolean(), at: minuteOfDay });
@@ -60,6 +62,9 @@ export const settingSchemas = {
     .nullable(),
   /** the log form's running stopwatch, as its start instant (survives a killed app) */
   codeTimer: z.number().nullable(),
+  focusConfig: focusConfigSchema,
+  /** the running focus phase, as timestamps (survives a killed app) */
+  focusTimer: focusStateSchema.nullable(),
   /** g per kg behind the suggested protein goal */
   proteinFactor: z.number().min(1.2).max(2.2),
   autoBackup: z.boolean(),
@@ -113,6 +118,8 @@ export const settingDefaults: AppSettings = {
   dsaSolvedBefore: 0,
   leetcodeSync: null,
   codeTimer: null,
+  focusConfig: focusConfigDefaults,
+  focusTimer: null,
   proteinFactor: 1.6,
   autoBackup: true,
   lastAutoBackupAt: 0,

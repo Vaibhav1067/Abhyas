@@ -31,7 +31,8 @@ import { LiveDot } from '@/ui/LiveDot';
 import { Screen } from '@/ui/Screen';
 import { Sheet, type SheetRef } from '@/ui/Sheet';
 import { Headline, Text } from '@/ui/Text';
-import { dayKey, isoWeekday } from '@/utils/dates';
+import { isoWeekday } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { kg } from './useNow';
 
@@ -56,7 +57,7 @@ const minutesOf = (d: DayWithItems) =>
 /** Train: today's split day with Begin, the week as 7 tiles, quick controls, split and library. */
 export function TrainScreen() {
   const { c } = useTheme();
-  const today = dayKey();
+  const today = useToday();
   const { settings } = useSettings();
   const plan = useActivePlan();
   const { workout: running } = useActiveWorkout();

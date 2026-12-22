@@ -1,6 +1,3 @@
-import { PlaceholderScreen } from '@/features/placeholder/PlaceholderScreen';
-import { strings } from '@/strings';
+import { PlanScreen } from '@/features/plan/PlanScreen';
 
-export default function PlanScreen() {
-  return <PlaceholderScreen {...strings.placeholder.plan} />;
-}
+export default PlanScreen;

@@ -20,7 +20,7 @@ import { Sticker } from '@/ui/Sticker';
 import { SummitMap } from '@/ui/SummitMap';
 import { Headline, Text } from '@/ui/Text';
 import { UndoBar } from '@/ui/UndoBar';
-import { dayKey } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { LeetcodeTile } from './components/LeetcodeTile';
 import { logSubtitle, logTitle } from './format';
@@ -32,7 +32,7 @@ const RECENT = 5;
 
 /** Code: the summit, the pace engine, today's target, streak, revisits and the way in to everything. */
 export function CodeScreen() {
-  const today = dayKey();
+  const today = useToday();
   const { settings } = useSettings();
   const { logs, loaded } = useLogs();
   const plan = useDsaPlan(today);

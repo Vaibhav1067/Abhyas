@@ -1,6 +1,6 @@
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import {
@@ -31,6 +31,7 @@ import { HairlineList, Row } from '@/ui/HairlineList';
 import { Screen } from '@/ui/Screen';
 import { clock, useNow } from '@/features/train/useNow';
 import { dayKey } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { logTitle } from './format';
 import {
@@ -75,7 +76,7 @@ type FormProps = {
 };
 
 function Form({ existing, initial, problems, tags }: FormProps) {
-  const today = dayKey();
+  const today = useToday();
   const [v, setV] = useState(initial);
   const [query, setQuery] = useState(initial.problemId ? '' : initial.title);
   const [number, setNumber] = useState(initial.lcNumber != null ? String(initial.lcNumber) : '');
@@ -96,14 +97,17 @@ function Form({ existing, initial, problems, tags }: FormProps) {
   // the problem this saves to comes first, so an unpicked match is never a surprise
   const matches = match ? [match, ...found.filter((p) => p.id !== match.id)] : found;
 
+  // a second tap while the screen closes must not save twice
+  const saved = useRef(false);
   function pick(p: ProblemRow) {
     haptics.selection();
     set({ problemId: p.id, difficulty: p.difficulty, tags: tags.get(p.id) ?? [] });
   }
 
   function save() {
-    if (problem) return;
+    if (problem || saved.current) return;
     if (attempt(() => saveLog(input, existing?.id))) {
+      saved.current = true;
       haptics.success();
       router.back();
     }

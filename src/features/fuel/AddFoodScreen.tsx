@@ -30,7 +30,7 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Sheet, type SheetRef } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { UndoBar, type UndoState, undoState } from '@/ui/UndoBar';
-import { dayKey } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { attempt, done } from './attempt';
 import { SlotPicker } from './components/SlotPicker';
@@ -112,7 +112,7 @@ export function AddFoodScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ day?: string; slot?: string }>();
-  const today = dayKey();
+  const today = useToday();
   // a stale or hand-made link can't log into the future or a bad day
   const day = params.day && isDayKey(params.day) && params.day <= today ? params.day : today;
   const [slot, setSlot] = useState<MealSlot>(

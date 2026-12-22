@@ -84,7 +84,7 @@ fixes → main session commits, ticks the checklist, tells the user what to test
 - [x] 3. Fuel
 - [x] 4. Train (incl. My Split)
 - [x] 5. Code (+ placement prep, optional LeetCode sync)
-- [ ] 6. Plan (habits, tasks/deadlines, focus)
+- [x] 6. Plan (habits, tasks/deadlines, focus)
 - [ ] 7. Today dashboard + Insights + notifications service
 - [ ] 8a. Polish + widgets batch 1 (Protein Dial, Chronograph, Rituals, The Climb, Glass, Quick Pad) + EAS preview APK
 - [ ] 8b. Widgets batch 2 (Brief, Ember, Gym Week, Next Up, Moon, Heatmap, Mochi) + Widget Gallery

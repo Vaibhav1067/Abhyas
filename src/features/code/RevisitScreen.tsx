@@ -16,7 +16,7 @@ import { EmptyState } from '@/ui/EmptyState';
 import { Row, Separator } from '@/ui/HairlineList';
 import { Text } from '@/ui/Text';
 import { UndoBar, type UndoState, undoState } from '@/ui/UndoBar';
-import { dayKey } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { logTitle } from './format';
 import { restoreRevisit, type RevisitItem, reviewProblem, useRevisits } from './repo';
@@ -27,7 +27,7 @@ const r = strings.revisit;
 export function RevisitScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const today = dayKey();
+  const today = useToday();
   const { items, loaded } = useRevisits();
   const [undo, setUndo] = useState<UndoState>(null);
   const clearUndo = useCallback(() => setUndo(null), []);

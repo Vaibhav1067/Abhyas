@@ -21,7 +21,8 @@ import { Heatmap } from '@/ui/Heatmap';
 import { Sheet, type SheetRef } from '@/ui/Sheet';
 import { Stepper } from '@/ui/Stepper';
 import { Text } from '@/ui/Text';
-import { addDays, dayKey, weekStart } from '@/utils/dates';
+import { addDays, weekStart } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { Card } from './components/Card';
 import { type HistoryRow, logPastWorkout, useActivePlan, useDoneSets, useHistory } from './repo';
@@ -31,7 +32,7 @@ const MAX_DAYS_AGO = 60;
 
 /** Logs a session for an earlier day (never today or later): pick the day and the split day. */
 function PastLog({ onOpen }: { onOpen: (id: string) => void }) {
-  const today = dayKey();
+  const today = useToday();
   const { settings } = useSettings();
   const plan = useActivePlan();
   const days = plan.days.filter((d) => d.kind !== 'rest');
@@ -107,7 +108,7 @@ function PastLog({ onOpen }: { onOpen: (id: string) => void }) {
 export function HistoryScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const today = dayKey();
+  const today = useToday();
   const from = addDays(weekStart(today), -(WEEKS - 1) * 7);
   // shortcut: charts only read the last 18 weeks of sets; "last 8 sessions" of a day that ran
   // less than every other week shows fewer. Widen `from` if that ever matters.

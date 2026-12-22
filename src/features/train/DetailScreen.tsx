@@ -16,7 +16,7 @@ import { DotNumber } from '@/ui/DotNumber';
 import { EmptyState } from '@/ui/EmptyState';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
-import { dayKey } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { setWorkoutDeleted, useWorkout, type WorkoutExerciseView } from './repo';
 import { Card } from './components/Card';
@@ -28,7 +28,7 @@ export function DetailScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { workout, exercises, loaded } = useWorkout(id);
-  const today = dayKey();
+  const today = useToday();
   const summary = useMemo(
     () =>
       workout

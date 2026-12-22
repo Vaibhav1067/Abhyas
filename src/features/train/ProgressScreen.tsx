@@ -14,7 +14,7 @@ import { EmptyState } from '@/ui/EmptyState';
 import { LineChart } from '@/ui/LineChart';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { dayKey } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { Card } from './components/Card';
 import { useExercise, useExerciseSets } from './repo';
@@ -27,7 +27,7 @@ export function ProgressScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const exercise = useExercise(id);
   const { list, loaded } = useExerciseSets(id);
-  const today = dayKey();
+  const today = useToday();
   const type = exercise?.type ?? 'weight_reps';
   const points = useMemo(() => exerciseSessions(list, type), [list, type]);
   const shown = points.slice(-SHOWN);

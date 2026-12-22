@@ -22,6 +22,7 @@ import {
   TABLE_COLUMNS,
 } from '@/features/settings/repo';
 import type { AppSettings } from '@/domain/settings';
+import { cancelAllNotifications } from '@/services/notifications';
 import { strings } from '@/strings';
 import { dayKey } from '@/utils/dates';
 
@@ -88,6 +89,10 @@ async function withSafetyCopy(replace: () => void) {
   const at = await writeAutoBackup();
   replace();
   setSetting('lastAutoBackupAt', at);
+  // a timer from the backup's moment is long over, and its notification is gone
+  setSetting('focusTimer', null);
+  setSetting('restTimer', null);
+  await cancelAllNotifications();
 }
 
 /** Replaces all data with a validated backup, in one transaction, after a safety copy. */

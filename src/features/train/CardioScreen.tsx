@@ -17,7 +17,7 @@ import { Row, Separator } from '@/ui/HairlineList';
 import { Stepper } from '@/ui/Stepper';
 import { Text } from '@/ui/Text';
 import { UndoBar, type UndoState, undoState } from '@/ui/UndoBar';
-import { dayKey } from '@/utils/dates';
+import { useToday } from '@/utils/useToday';
 
 import { Card } from './components/Card';
 import { CARDIO_KM_MAX, CARDIO_MIN, CARDIO_TYPES } from './logs';
@@ -30,7 +30,7 @@ const label = (t: string) => strings.cardio.types[t as CardioType] ?? t;
 export function CardioScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const today = dayKey();
+  const today = useToday();
   const { list, loaded } = useCardio();
   const [type, setType] = useState<CardioType>('run');
   const [minutes, setMinutes] = useState(30);
