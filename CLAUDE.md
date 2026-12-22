@@ -88,4 +88,4 @@ fixes → main session commits, ticks the checklist, tells the user what to test
 - [x] 7. Today dashboard + Insights + notifications service
 - [x] 8a. Polish + widgets batch 1 (Protein Dial, Chronograph, Rituals, The Climb, Glass, Quick Pad) + EAS preview APK
 - [x] 8b. Widgets batch 2 (Brief, Ember, Gym Week, Next Up, Moon, Heatmap, Mochi) + Widget Gallery
-- [ ] 9. README (portfolio quality; no blue in diagrams)
+- [x] 9. README (portfolio quality; no blue in diagrams)
