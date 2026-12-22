@@ -144,6 +144,7 @@ The main tables. Settings, water, body weight, cardio, saved meals and weekly re
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#F3F0E8", "primaryTextColor": "#111111", "primaryBorderColor": "#111111", "lineColor": "#8A8478", "tertiaryColor": "#FFFFFF", "attributeBackgroundColorOdd": "#FFFFFF", "attributeBackgroundColorEven": "#F3F0E8", "fontFamily": "sans-serif"}}}%%
 erDiagram
+  direction LR
   programs ||--o{ program_days : has
   templates |o--o{ program_days : "used by"
   templates ||--o{ template_exercises : lists
