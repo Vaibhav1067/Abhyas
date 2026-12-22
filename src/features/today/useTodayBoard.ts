@@ -4,6 +4,7 @@ import { solvedPerDay, solvedSplit } from '@/domain/code';
 import { proteinHistory, proteinLeft, sumNutrients } from '@/domain/fuel';
 import { habitStats } from '@/domain/habits';
 import { volume } from '@/domain/lifting';
+import { mochiPose } from '@/domain/mochi';
 import { dailyAsk, dsaStreak, pace } from '@/domain/pace';
 import { isDeloadWeek } from '@/domain/progress';
 import { planFor, type Program } from '@/domain/schedule';
@@ -11,7 +12,15 @@ import type { AppSettings } from '@/domain/settings';
 import { trainingDaysPerWeek } from '@/domain/split';
 import { todayView } from '@/domain/tasks';
 import { estimateMinutes } from '@/domain/templates';
-import { ahead, brief, gymStreak, habitsToday, type Streak } from '@/domain/today';
+import {
+  ahead,
+  brief,
+  gymStreak,
+  habitsToday,
+  longestStreak,
+  type Streak,
+  STREAK_DAYS,
+} from '@/domain/today';
 import { useDsaPlan, useLogs, useRevisits } from '@/features/code/repo';
 import { attempt } from '@/features/fuel/attempt';
 import { useDayEntries, useDayWater, useGoalsOn, useProteinByDay } from '@/features/fuel/repo';
@@ -26,9 +35,6 @@ import {
   useWorkoutsBetween,
 } from '@/features/train/repo';
 import { addDays, type DayKey, daysBetween } from '@/utils/dates';
-
-/** shortcut: gym and protein streaks look back this far, so they top out here; raise it after that. */
-const STREAK_DAYS = 400;
 
 export type Session =
   | { kind: 'running' | 'rest' | 'skipped' | 'free' | 'noSplit' }
@@ -200,6 +206,14 @@ export function useTodayBoard(today: DayKey, now: number, settings: AppSettings)
     rituals,
     ahead: ahead(tasks, now),
     streaks,
+    mochi: mochiPose({
+      hour: new Date(now).getHours(),
+      streak: longestStreak(streaks) ?? null,
+      session: on.gym ? planned : null,
+      protein: on.protein ? fuel : null,
+      dsa: on.dsa ? dsa : null,
+      habits: on.habits ? { done: rituals.doneCount, total: rituals.total } : null,
+    }),
     dayNumber: daysBetween(dsa.startDay, today) + 1,
     brief: brief({
       session: on.gym ? planned : null,

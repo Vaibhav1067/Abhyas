@@ -8,6 +8,7 @@ import { setSetting } from '@/features/settings/ops';
 import { palettes } from '@/theme/tokens';
 
 import { draw } from './draw';
+import { widgetPalettes } from './look';
 import { refreshWidgets, useWidgetRefresh } from './refresh';
 import { widgetTask } from './task';
 import { WIDGET_NAMES } from './types';
@@ -87,6 +88,13 @@ it('draws both looks for the system theme, only the chosen one otherwise', async
   expect(one.mock.calls[0][0].props).toMatchObject({ c: palettes.night, data: { gym: {} } });
 });
 
+it('wears the look picked for widgets, whatever the app theme is', async () => {
+  setSetting(appDb, 'widgets', { look: 'smoked', ember: 'longest', heat: 'dsa' });
+  const drawn = await run({});
+  expect(drawn.mock.calls[0][0].props.c).toBe(widgetPalettes.smoked);
+  setSetting(appDb, 'widgets', { look: 'app', ember: 'longest', heat: 'dsa' });
+});
+
 it('writes a tap, then redraws every placed widget with the new number', async () => {
   mockPlaced = ['Glass', 'Chronograph'];
   await run({ widgetAction: 'WIDGET_CLICK', clickActionData: { type: 'water', ml: 250 } });
@@ -112,7 +120,7 @@ it('shows the open-the-app tile when the db cannot be read, and never rejects', 
 });
 
 it('ignores removed and unknown widgets', async () => {
-  const info = { widgetName: 'Mochi', widgetId: 2, width: 1, height: 1 };
+  const info = { widgetName: 'Nope', widgetId: 2, width: 1, height: 1 };
   expect(await run({ widgetAction: 'WIDGET_DELETED' })).not.toHaveBeenCalled();
   expect(
     await run({ widgetInfo: info as WidgetTaskHandlerProps['widgetInfo'] }),

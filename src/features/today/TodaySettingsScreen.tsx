@@ -149,12 +149,18 @@ function WeatherEditor() {
   );
 }
 
-/** Settings → Today: which sections show, their order, and the optional weather. */
+/** Settings → Today: which sections show, their order, Mochi, and the optional weather. */
 export function TodaySettingsScreen() {
+  const { settings } = useSettings();
   return (
     <Screen>
       <BackHeader title={t.title} />
       <SectionsEditor />
+      <ToggleLine
+        label={t.mochi}
+        value={settings.mochiOnToday}
+        onChange={(on) => attempt(() => setSetting('mochiOnToday', on))}
+      />
       <WeatherEditor />
     </Screen>
   );

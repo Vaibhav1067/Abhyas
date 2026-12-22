@@ -15,6 +15,8 @@ import {
   TextWidget,
 } from 'react-native-android-widget';
 
+import type { MochiPose } from '@/domain/mochi';
+import { mochiSvg } from '@/domain/mochiArt';
 import {
   type Blob,
   type Box,
@@ -32,7 +34,8 @@ import { bento, type ColorTokens, DOT_MIN_SIZE, font, maxFontScale, night } from
 import { tap } from '../actions';
 import type { WidgetAction, WidgetProps } from '../types';
 
-export const isNight = (c: ColorTokens) => c.bg === night.bg;
+/** By its ink: the smoked look is Night on a see-through background. */
+export const isNight = (c: ColorTokens) => c.ink === night.ink;
 
 export type El = JSX.Element;
 export const t = strings.widgets;
@@ -61,7 +64,17 @@ const LINE = 1.2;
 /** Roughly how wide a text runs, in em; a little generous so it never clips. */
 export const textEm = (s: string, face: Face = 'ui') =>
   [...s].reduce(
-    (w, ch) => w + (/[\sijlft.,'·|/()-]/.test(ch) ? 0.36 : /[mwMW]/.test(ch) ? 0.95 : 0.63),
+    (w, ch) =>
+      w +
+      (/[\sijlft.,'·|/()-]/.test(ch)
+        ? 0.36
+        : /[mwMW]/.test(ch)
+          ? 0.95
+          : /[#%&@—]/.test(ch)
+            ? 0.85
+            : /[A-Z]/.test(ch)
+              ? 0.67
+              : 0.63),
     0,
   ) * FACES[face].wide;
 
@@ -302,21 +315,16 @@ export function sticker(
   return [...(isNight(c) ? [] : [paper(2, 'rgba(0, 0, 0, 0.15)')]), paper(0, c.sticker, ink)];
 }
 
-/** Mochi, from the 120-unit box in scripts/make-assets.py, `h` dp tall and centred on (cx, cy). */
-function mochi(c: ColorTokens, cx: number, cy: number, h: number) {
+/** Mochi, its body `h` dp tall and centred on (cx, cy). */
+export function mochi(
+  c: ColorTokens,
+  cx: number,
+  cy: number,
+  h: number,
+  pose: MochiPose = 'hello',
+): string {
   const k = h / 80;
-  const ink = c.onSticker;
-  return (
-    `<g transform="translate(${cx - 60 * k} ${cy - 66 * k}) scale(${k})">` +
-    `<path fill="${c.lava}" d="M30 62C30 38 46 26 60 26C74 26 90 38 90 62C90 80 78 90 60 90C42 90 30 80 30 62Z"/>` +
-    `<path fill="${c.lava}" d="M65 86C65 95 69 98 71.5 98C75 98 78 94 77 83Z"/>` +
-    dot(72, 104, 2.8, c.lava) +
-    `<ellipse cx="42" cy="68" rx="5" ry="3" fill="${c.sticker}" fill-opacity="0.5"/>` +
-    `<ellipse cx="78" cy="68" rx="5" ry="3" fill="${c.sticker}" fill-opacity="0.5"/>` +
-    `<rect x="46" y="52" width="7" height="10" rx="2" fill="${ink}"/>` +
-    `<rect x="67" y="52" width="7" height="10" rx="2" fill="${ink}"/>` +
-    `<path d="M55 70Q60 75 65 70" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/></g>`
-  );
+  return `<g transform="translate(${cx - 60 * k} ${cy - 66 * k}) scale(${k})">${mochiSvg(pose, c)}</g>`;
 }
 
 /** Nothing to show: Mochi (when there is room) and one calm line. The whole tile opens the app. */

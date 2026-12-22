@@ -12,6 +12,7 @@ import { strings } from '@/strings';
 import { space } from '@/theme/tokens';
 import { BentoCol, BentoRow } from '@/ui/BentoTile';
 import { EmptyState } from '@/ui/EmptyState';
+import { Mochi } from '@/ui/Mochi';
 import { Screen } from '@/ui/Screen';
 import type { SheetRef } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
@@ -136,6 +137,7 @@ export function TodayScreen() {
           {streakLine(board.streaks)}
         </Text>
       ) : null}
+      {board.loaded && settings.mochiOnToday ? <Mochi pose={board.mochi} /> : null}
     </Screen>
   );
 }

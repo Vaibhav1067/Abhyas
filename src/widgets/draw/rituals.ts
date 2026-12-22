@@ -25,7 +25,7 @@ const COUNT_CAP = 17;
 export function rituals(props: WidgetProps): El {
   const { data, c, width: W, height: H } = props;
   if (!data) return calm(props, t.open, c.habitTile);
-  const habits = data.habits;
+  let habits = data.habits;
   if (!habits) return calm(props, t.ritualsOff, c.habitTile);
   if (!habits.length) return calm(props, t.noHabits, c.habitTile, '/plan/habits');
 
@@ -43,6 +43,9 @@ export function rituals(props: WidgetProps): El {
     (W - 12) / Math.max(56, nameSize * 4),
     gridH / (40 + oneLine),
   );
+  // each keeps its place, so a second impatient tap can't land on its neighbour; only when some
+  // don't fit do the undone ones come first
+  if (grid.more) habits = [...habits].sort((a, b) => Number(a.done) - Number(b.done));
   const cellW = (W - 12) / grid.cols;
   const cellH = gridH / grid.rows;
   const lines = cellH >= 44 + oneLine + nameSize * 1.2 ? 2 : 1;

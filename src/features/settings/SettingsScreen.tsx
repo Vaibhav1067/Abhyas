@@ -134,27 +134,42 @@ export function SettingsScreen() {
         </BentoCol>
       </BentoRow>
       <BentoRow>
+        <BentoCol>
+          <BentoTile
+            tone="habitTile"
+            onPress={() => router.push('/settings/today')}
+            accessibilityLabel={`${s.todayTile}, ${s.todayTileNote}`}
+          >
+            <Text variant="label" color="onTile2">
+              {strings.settings.todayTile}
+            </Text>
+            <Text variant="verb" color="onTile" style={styles.bottom}>
+              {strings.settings.todayTileNote}
+            </Text>
+          </BentoTile>
+          <BentoTile
+            onPress={() => router.push('/settings/score')}
+            accessibilityLabel={`${s.scoreTile}, ${s.scoreTileNote}`}
+          >
+            <Text variant="label" color="onTile2">
+              {strings.settings.scoreTile}
+            </Text>
+            <Text variant="verb" color="onTile" style={styles.bottom}>
+              {strings.settings.scoreTileNote}
+            </Text>
+          </BentoTile>
+        </BentoCol>
         <BentoTile
-          tone="habitTile"
-          onPress={() => router.push('/settings/today')}
-          accessibilityLabel={`${s.todayTile}, ${s.todayTileNote}`}
+          rows={2}
+          tone="inkTile"
+          onPress={() => router.push('/settings/widgets')}
+          accessibilityLabel={`${s.widgets.tile}, ${s.widgets.tileNote}`}
         >
-          <Text variant="label" color="onTile2">
-            {strings.settings.todayTile}
+          <Text variant="label" color="onInkTile">
+            {s.widgets.tile}
           </Text>
-          <Text variant="verb" color="onTile" style={styles.bottom}>
-            {strings.settings.todayTileNote}
-          </Text>
-        </BentoTile>
-        <BentoTile
-          onPress={() => router.push('/settings/score')}
-          accessibilityLabel={`${s.scoreTile}, ${s.scoreTileNote}`}
-        >
-          <Text variant="label" color="onTile2">
-            {strings.settings.scoreTile}
-          </Text>
-          <Text variant="verb" color="onTile" style={styles.bottom}>
-            {strings.settings.scoreTileNote}
+          <Text variant="title" color="onInkTile" style={styles.bottom}>
+            {s.widgets.tileNote}
           </Text>
         </BentoTile>
       </BentoRow>

@@ -43,6 +43,14 @@ const override = z.discriminatedUnion('kind', [
 
 export const MAX_HABIT_FREEZES = 5;
 
+/** `app` follows the app's own theme; `smoked` is Night with some wallpaper showing through. */
+export const WIDGET_LOOKS = ['app', 'paper', 'night', 'smoked'] as const;
+export type WidgetLook = (typeof WIDGET_LOOKS)[number];
+export const EMBER_STREAKS = ['longest', 'gym', 'protein', 'dsa', 'habits'] as const;
+export type EmberStreak = (typeof EMBER_STREAKS)[number];
+export const HEAT_SOURCES = ['dsa', 'gym', 'habits'] as const;
+export type HeatSource = (typeof HEAT_SOURCES)[number];
+
 /** Every key of the `settings` table, its shape and its default. */
 export const settingSchemas = {
   onboarded: z.boolean(),
@@ -105,6 +113,14 @@ export const settingSchemas = {
     .nullable(),
   /** how much each part counts in the Day Score */
   scoreWeights: scoreWeightsSchema,
+  /** how the home-screen widgets look, and what Ember and Heatmap follow */
+  widgets: z.object({
+    look: z.enum(WIDGET_LOOKS),
+    ember: z.enum(EMBER_STREAKS),
+    heat: z.enum(HEAT_SOURCES),
+  }),
+  /** the little Mochi at the foot of Today */
+  mochiOnToday: z.boolean(),
 } as const;
 
 export type AppSettings = {
@@ -147,6 +163,8 @@ export const settingDefaults: AppSettings = {
   todayLayout: { order: [], hidden: [] },
   weather: { on: false, city: '' },
   weatherCache: null,
+  widgets: { look: 'app', ember: 'longest', heat: 'dsa' },
+  mochiOnToday: true,
 };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>

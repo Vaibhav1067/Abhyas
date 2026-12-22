@@ -125,6 +125,90 @@
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000,
               "previewImage": "./assets/widgets/quickpad.png"
+            },
+            {
+              "name": "Brief",
+              "label": "The brief",
+              "description": "Today in one sentence.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/brief.png"
+            },
+            {
+              "name": "Ember",
+              "label": "Ember",
+              "description": "A flame that grows with your streak.",
+              "minWidth": "40dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/ember.png"
+            },
+            {
+              "name": "GymWeek",
+              "label": "Gym week",
+              "description": "This week of training, and what today holds.",
+              "minWidth": "250dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/gymweek.png"
+            },
+            {
+              "name": "NextUp",
+              "label": "Next up",
+              "description": "Counts down to your next deadline.",
+              "minWidth": "110dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/nextup.png"
+            },
+            {
+              "name": "Moon",
+              "label": "Moon",
+              "description": "Your day score as a moon that fills.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/moon.png"
+            },
+            {
+              "name": "Heatmap",
+              "label": "Heatmap",
+              "description": "Sixteen weeks of steady practice.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/heatmap.png"
+            },
+            {
+              "name": "Mochi",
+              "label": "Mochi",
+              "description": "Keeps you company through the day.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/mochi.png"
             }
           ]
         }

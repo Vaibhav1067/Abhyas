@@ -9,12 +9,11 @@ import {
 } from 'react-native-android-widget';
 
 import type * as Client from '@/db/client';
-import type { AppSettings } from '@/domain/settings';
-import { palettes, type ThemeName } from '@/theme/tokens';
+import type { AppSettings, WidgetLook } from '@/domain/settings';
 import { useToday } from '@/utils/useToday';
 
-import { draw } from './draw';
-import { readWidgetData, readWidgetTheme, WIDGET_TABLES } from './ops';
+import { renderLook } from './look';
+import { readWidgetData, readWidgetLook, WIDGET_TABLES } from './ops';
 import { WIDGET_NAMES, type WidgetData, type WidgetName } from './types';
 
 /** Long enough to gather a burst of taps or a whole restore into one redraw. */
@@ -32,29 +31,30 @@ export const appDb = () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   (require('@/db/client') as typeof Client).db;
 
-export type WidgetView = { theme: AppSettings['theme']; data: WidgetData | null };
+export type WidgetView = {
+  theme: AppSettings['theme'];
+  look: WidgetLook;
+  data: WidgetData | null;
+};
 
 /** Never throws: with no db, or one that still has to migrate, the widgets ask to open the app. */
 export function readView(now: number): WidgetView {
-  let theme: WidgetView['theme'] = 'system';
+  let worn: Omit<WidgetView, 'data'> = { theme: 'system', look: 'app' };
   try {
     const d = appDb();
-    theme = readWidgetTheme(d);
-    return { theme, data: readWidgetData(d, now) };
+    worn = readWidgetLook(d);
+    return { ...worn, data: readWidgetData(d, now) };
   } catch (e) {
     console.warn('[widgets] read failed', e);
-    return { theme, data: null };
+    return { ...worn, data: null };
   }
 }
 
-export function renderView(
+export const renderView = (
   name: WidgetName,
   { width, height }: Pick<WidgetInfo, 'width' | 'height'>,
-  { theme, data }: WidgetView,
-): WidgetRepresentation {
-  const look = (palette: ThemeName) => draw(name, { data, c: palettes[palette], width, height });
-  return theme === 'system' ? { light: look('paper'), dark: look('night') } : look(theme);
-}
+  { theme, look, data }: WidgetView,
+): WidgetRepresentation => renderLook(name, data, look, theme, width, height);
 
 /** Redraws every placed widget. With none on the home screen it reads and draws nothing. */
 export async function refreshWidgets(): Promise<void> {

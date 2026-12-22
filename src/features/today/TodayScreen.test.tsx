@@ -90,6 +90,21 @@ it('a brand-new user sees a useful board', async () => {
   expect(router.push).toHaveBeenCalledWith('/insights');
 });
 
+it('Mochi sits at the foot of the board, keeps up with the clock, and can be switched off', async () => {
+  const { mochi, mochiLabel } = strings.widgets;
+  jest.useFakeTimers({ now: new Date(2026, 11, 22, 11, 59, 45) });
+  const view = await render(<TodayScreen />);
+  expect(screen.getByLabelText(mochiLabel(mochi.sleepy))).toBeTruthy();
+  await act(async () => jest.advanceTimersByTime(30_000));
+  expect(screen.getByLabelText(mochiLabel(mochi.hello))).toBeTruthy();
+  await view.unmount();
+
+  withSettings({ mochiOnToday: false });
+  await render(<TodayScreen />);
+  expect(screen.queryByLabelText(/^Mochi/)).toBeNull();
+  jest.useRealTimers();
+});
+
 it('modules that are off take their tiles, rows and streaks with them', async () => {
   const modules = { gym: false, protein: false, dsa: true, habits: false, deadlines: false };
   withSettings({ modules });

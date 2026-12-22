@@ -200,6 +200,9 @@ export function gymStreak(
   return n;
 }
 
+/** shortcut: gym and protein streaks look back this far, so they top out here; raise it after that. */
+export const STREAK_DAYS = 400;
+
 export type Streak = { key: 'gym' | 'protein' | 'dsa' | 'habits'; days: number };
 
 /** The longest streak, the first one on a tie; undefined with no streaks to track. */

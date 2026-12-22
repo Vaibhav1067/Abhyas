@@ -3,7 +3,15 @@ import { PixelRatio } from 'react-native';
 
 import { night, paper } from '@/theme/tokens';
 
-import { WIDGET_NAMES, type WidgetData, type WidgetHabit, type WidgetName } from '../types';
+import {
+  type GymWeek,
+  HEAT_WEEKS,
+  type HeatLevel,
+  WIDGET_NAMES,
+  type WidgetData,
+  type WidgetHabit,
+  type WidgetName,
+} from '../types';
 import { draw } from './index';
 
 // the library reads its native module on import; drawing needs none of it
@@ -19,13 +27,32 @@ const habit = (i: number, done: boolean, name = `Habit ${i}`): WidgetHabit => ({
   value: done ? 1 : 0,
   target: 1,
 });
+const week = (days: number[], session: GymWeek['session']): GymWeek => ({
+  done: Array.from({ length: 7 }, (_, i) => days.includes(i)),
+  today: 1,
+  session,
+});
+/** today is a Tuesday: the last five days of the grid are still to come */
+const heat = (level: (i: number) => HeatLevel): WidgetData['heat'] => ({
+  source: 'dsa',
+  today: HEAT_WEEKS * 7 - 6,
+  levels: Array.from({ length: HEAT_WEEKS * 7 }, (_, i) =>
+    i > HEAT_WEEKS * 7 - 6 ? null : level(i),
+  ),
+});
 const fresh: WidgetData = {
   dateLabel: 'Tue 22 Dec',
   protein: { grams: 0, goalG: 120, fave: null },
   water: { ml: 0, goalMl: 3000 },
   dsa: { solvedToday: 0, todayTarget: 2, solved: 0, target: 200, daysLeft: 136 },
   habits: [habit(1, false), { ...habit(2, false, 'Pages'), target: 20, value: 0 }],
-  gym: { running: false },
+  gym: { running: false, week: week([], { day: 'Pull' }) },
+  brief: 'Pull day. 120 g of protein to go. Two problems.',
+  streak: { key: 'gym', days: 0 },
+  deadlines: { next: null },
+  score: 0,
+  heat: heat(() => 0),
+  mochi: 'sleepy',
 };
 const full: WidgetData = {
   dateLabel: 'Wed 23 Dec',
@@ -41,7 +68,21 @@ const full: WidgetData = {
       ? { ...habit(i, false, 'Read a chapter of a book before bed'), target: 8, value: 3 }
       : habit(i, i > 6),
   ),
-  gym: { running: true },
+  gym: { running: true, week: week([0, 1, 3], 'running') },
+  brief: 'Workout running. 28 g of protein to go. Two problems, one review. Three tasks due.',
+  streak: { key: 'dsa', days: 12 },
+  deadlines: {
+    next: {
+      id: 't1',
+      title: 'Submit the operating systems assignment, second draft',
+      state: 'upcoming',
+      days: 2,
+      minutes: 3120,
+    },
+  },
+  score: 62,
+  heat: heat((i) => (i % 5) as HeatLevel),
+  mochi: 'flex',
 };
 const over: WidgetData = {
   ...full,
@@ -49,6 +90,12 @@ const over: WidgetData = {
   water: { ml: 12500, goalMl: 3000 },
   dsa: { solvedToday: 9, todayTarget: 2, solved: 1240, target: 200, daysLeft: -3 },
   habits: [habit(1, true), habit(2, true)],
+  gym: { running: false, week: week([0, 1, 2, 3, 4, 5, 6], 'done') },
+  streak: { key: 'habits', days: 1204 },
+  deadlines: { next: { id: 't2', title: 'Fees', state: 'overdue', days: 0, minutes: 45 } },
+  score: 100,
+  heat: heat(() => 4),
+  mochi: 'crown',
 };
 const noGoals: WidgetData = {
   ...full,
@@ -56,6 +103,11 @@ const noGoals: WidgetData = {
   water: { ml: 500, goalMl: 0 },
   dsa: { solvedToday: 0, todayTarget: 0, solved: 0, target: 0, daysLeft: 0 },
   habits: [],
+  gym: { running: false, week: week([], null) },
+  brief: 'All clear.',
+  deadlines: { next: { id: 't3', title: 'Exam', state: 'today', days: 0, minutes: null } },
+  score: null,
+  mochi: 'chai',
 };
 const off: WidgetData = {
   dateLabel: 'Tue 22 Dec',
@@ -64,6 +116,12 @@ const off: WidgetData = {
   dsa: null,
   habits: null,
   gym: null,
+  brief: 'All clear.',
+  streak: null,
+  deadlines: null,
+  score: null,
+  heat: null,
+  mochi: 'hello',
 };
 const DATA = { fresh, full, over, noGoals, off, none: null };
 
@@ -75,6 +133,13 @@ const MIN: Record<WidgetName, [number, number]> = {
   Climb: [110, 110],
   Glass: [40, 110],
   QuickPad: [110, 110],
+  Brief: [250, 110],
+  Ember: [40, 40],
+  GymWeek: [250, 40],
+  NextUp: [110, 40],
+  Moon: [110, 110],
+  Heatmap: [250, 110],
+  Mochi: [110, 110],
 };
 
 type Node = { props: Record<string, unknown> & { children?: JSX.Element | JSX.Element[] } };
@@ -122,6 +187,21 @@ describe.each([1, 1.3, 2])('at font scale %s', (fontScale) => {
         }
       }
     });
+  });
+
+  it('Rituals: a ticked habit keeps its place, unless some do not fit', () => {
+    const order = (habits: WidgetHabit[]) => {
+      const seen = { values: [], taps: [] } as { values: string[]; taps: Tapped[] };
+      const props = { data: { ...full, habits }, c: paper, width: 250, height: 110 };
+      walk(draw('Rituals', props) as unknown as Node, seen);
+      return seen.taps.slice(1).map((tapped) => tapped.label);
+    };
+    expect(order([habit(1, true), habit(2, false)])).toEqual([
+      'Habit 1, done',
+      'Habit 2, not done',
+    ]);
+    const many = Array.from({ length: 14 }, (_, i) => habit(i, i < 7));
+    expect(order(many)[0]).toBe('Habit 7, not done');
   });
 
   it('keeps the Quick Pad words under the liquid surface', () => {
