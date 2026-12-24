@@ -3,76 +3,67 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { workoutSummary } from '@/domain/lifting';
+import { receiptLines } from '@/domain/receipt';
 import { attempt } from '@/features/fuel/attempt';
 import { strings } from '@/strings';
 import { space } from '@/theme/tokens';
-import { BentoRow, BentoTile } from '@/ui/BentoTile';
 import { Button } from '@/ui/Button';
 import { Chip, ChipRow } from '@/ui/Choice';
-import { DotNumber } from '@/ui/DotNumber';
 import { Field } from '@/ui/Field';
 import { Screen } from '@/ui/Screen';
-import { Sticker } from '@/ui/Sticker';
 import { Headline, Text } from '@/ui/Text';
 
-import { setWorkoutMeta, useWorkout } from './repo';
+import { Receipt } from './components/Receipt';
+import { setWorkoutMeta, useDayTemplate, useWorkout, type WorkoutExerciseView } from './repo';
 
 const ENERGY = [1, 2, 3, 4, 5] as const;
 
-/** After the workout: duration, volume, sets, new bests, muscles hit; energy and notes. */
+/** Finished this recently = just now: only then does the receipt print. Reopened later, it is there. */
+const JUST_NOW_MS = 60_000;
+
+/** After the workout: its printed receipt, then energy and notes. */
 export function SummaryScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { workout, exercises } = useWorkout(id);
+  const { workout, exercises, loaded } = useWorkout(id);
+  if (!workout || !loaded) return <Screen>{null}</Screen>;
+  return <Summary workout={workout} exercises={exercises} />;
+}
+
+type Loaded = {
+  workout: NonNullable<ReturnType<typeof useWorkout>['workout']>;
+  exercises: WorkoutExerciseView[];
+};
+
+function Summary({ workout, exercises }: Loaded) {
   const [notes, setNotes] = useState<string | null>(null);
-  if (!workout) return <Screen>{null}</Screen>;
-  const s = workoutSummary(
-    exercises.map((e) => ({
-      type: e.exercise.type,
-      primaryMuscle: e.exercise.primaryMuscle,
-      sets: e.sets,
-    })),
-    workout.startedAt,
-    workout.endedAt ?? workout.startedAt,
-  );
-  const stat = (label: string, value: number) => (
-    <BentoTile tone="sessionTile" accessibilityLabel={`${label} ${value}`}>
-      <Text variant="label" color="onSession2">
-        {label}
-      </Text>
-      <View style={styles.bottom}>
-        <DotNumber value={value} size={34} color="onSession" />
-      </View>
-    </BentoTile>
-  );
+  const day = useDayTemplate(workout.programDayId ?? undefined);
+  const endedAt = workout.endedAt ?? workout.startedAt;
+  // decided once: saving energy or notes renders this again and must not print it again
+  const [justNow] = useState(() => Date.now() - endedAt < JUST_NOW_MS);
+  const items = exercises.map((e) => ({
+    id: e.id,
+    name: e.exercise.name,
+    type: e.exercise.type,
+    primaryMuscle: e.exercise.primaryMuscle,
+    sets: e.sets,
+  }));
+  const s = workoutSummary(items, workout.startedAt, endedAt);
+  // energy and notes wait too, or they would jump down when the paper arrives
+  if (!day.loaded) return <Screen>{null}</Screen>;
   return (
     <Screen>
       <View style={styles.header}>
         <Headline>{strings.summary.title}</Headline>
       </View>
-      <BentoRow>
-        {stat(strings.summary.duration, s.minutes)}
-        {stat(strings.summary.volume, Math.round(s.volumeKg))}
-      </BentoRow>
-      <BentoRow>
-        {stat(strings.summary.sets, s.sets)}
-        <BentoTile accessibilityLabel={`${strings.summary.prs} ${s.prs}`}>
-          <Text variant="label" color="ink2">
-            {strings.summary.prs}
-          </Text>
-          {s.prs > 0 ? <Sticker label={strings.stickers.newBest} style={styles.sticker} /> : null}
-          <View style={styles.bottom}>
-            <DotNumber value={s.prs} size={34} />
-          </View>
-        </BentoTile>
-      </BentoRow>
-      <Text variant="label" color="ink2" style={styles.section}>
-        {strings.summary.muscles}
-      </Text>
-      <Text variant="body">
-        {s.muscles.length
-          ? s.muscles.map((m) => strings.muscles[m] ?? m).join(' · ')
-          : strings.summary.none}
-      </Text>
+      <Receipt
+        dayName={day.day?.name ?? null}
+        startedAt={workout.startedAt}
+        endedAt={endedAt}
+        minutes={s.minutes}
+        volumeKg={s.volumeKg}
+        lines={receiptLines(items)}
+        print={justNow}
+      />
       <Text variant="label" color="ink2" style={styles.section}>
         {strings.summary.energy}
       </Text>
@@ -117,8 +108,5 @@ export function SummaryScreen() {
 
 const styles = StyleSheet.create({
   header: { marginTop: space.xs, marginBottom: space.xs },
-  bottom: { marginTop: 'auto' },
   section: { marginTop: space.md },
-  // beside the number: at the top it covered the tile's label
-  sticker: { position: 'absolute', bottom: 12, right: 8 },
 });

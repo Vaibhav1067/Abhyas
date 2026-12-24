@@ -45,6 +45,14 @@ describe('taskSubtitle', () => {
     expect(taskSubtitle(task({}), NOW)).toBe('');
   });
 
+  it('shows or hides the time left on request, but never that it is late', () => {
+    const due = { dueDay: '2026-12-25' };
+    expect(taskSubtitle(task(due), NOW, { day: false, countdown: true })).toBe('3 days left');
+    const quiet = { day: false, countdown: false };
+    expect(taskSubtitle(task({ ...due, isDeadline: true }), NOW, quiet)).toBe('');
+    expect(taskSubtitle(task({ dueDay: '2026-12-21' }), NOW, quiet)).toBe('1 day late');
+  });
+
   it('says how late, and when it was finished', () => {
     expect(taskSubtitle(task({ dueDay: '2026-12-21' }), NOW)).toBe('1 day late · Yesterday');
     expect(taskSubtitle(task({ dueDay: '2026-12-21', completedAt: NOW }), NOW)).toBe(

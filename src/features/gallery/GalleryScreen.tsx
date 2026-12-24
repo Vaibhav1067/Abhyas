@@ -19,6 +19,7 @@ import { Heatmap } from '@/ui/Heatmap';
 import { LavaFill } from '@/ui/LavaFill';
 import { LineChart } from '@/ui/LineChart';
 import { LiveDot } from '@/ui/LiveDot';
+import { PaperMountain } from '@/ui/PaperMountain';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Sheet, type SheetRef } from '@/ui/Sheet';
@@ -126,7 +127,6 @@ export function GalleryScreen() {
       overlay={
         <Sheet ref={sheet} title={strings.today.quickAdd}>
           <QuickAddTiles
-            layout="grid"
             onPick={(a) => {
               // mock grams per tile; the real ones live on the Fuel screen
               setProtein((p) => p + { protein: 10, eggs: 12, whey: 24, search: 0 }[a]);
@@ -145,7 +145,7 @@ export function GalleryScreen() {
       <Section label="BentoTile · LavaFill · DotNumber · Stepper">
         <BentoRow>
           <BentoTile tone="proteinTile" rows={2} clip>
-            <LavaFill level={proteinLevel} color={c.lava} />
+            <LavaFill level={proteinLevel} color={c.lava} pours="powder" />
             <Text variant="label" color="onTile2">
               Protein
             </Text>
@@ -225,17 +225,17 @@ export function GalleryScreen() {
         </BentoTile>
       </Section>
 
-      <Section label="SummitMap · tap to climb">
-        <BentoTile tone="map" rows={3} clip onPress={() => setCamp((n) => (n >= 200 ? 0 : n + 15))}>
-          <SummitMap camp={camp} summit={200} />
-          <View style={[styles.bottom, styles.right]}>
+      <Section label="PaperMountain · tap to climb, drag to turn">
+        <BentoTile tone="map" rows={5} clip onPress={() => setCamp((n) => (n >= 200 ? 0 : n + 15))}>
+          <PaperMountain camp={camp} summit={200} />
+          <View style={[styles.bottom, styles.right]} pointerEvents="none">
             <DotNumber value={camp} size={40} />
           </View>
         </BentoTile>
         <BentoRow>
           <BentoTile tone="dsaTile">
             <View style={styles.ridge}>
-              <SummitMap camp={camp} summit={200} mini />
+              <SummitMap camp={camp} summit={200} />
             </View>
             <Text variant="label" color="onTile2">
               Mini

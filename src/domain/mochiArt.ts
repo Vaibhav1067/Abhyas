@@ -1,5 +1,5 @@
 /**
- * Mochi in every pose, as SVG in the 120-unit box of scripts/make-assets.py: one drawing for the app
+ * Mochi in every pose, as SVG in a 120-unit box: one drawing for the app
  * and the widgets. The body never changes, only the face and the props (DESIGN.md, "Mascot").
  */
 import { type ColorTokens, paper } from '@/theme/tokens';

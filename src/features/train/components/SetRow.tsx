@@ -2,7 +2,7 @@ import { Check } from 'phosphor-react-native';
 import { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { SetType } from '@/domain/lifting';
+import { formatSet, type SetLike } from '@/domain/lifting';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -13,14 +13,9 @@ import { useFocused } from '@/ui/useFocused';
 
 import { clock, kg, useNow } from '../useNow';
 
-export type SetRowSet = {
-  setType: SetType;
-  weightKg: number | null;
-  addedOrAssistKg: number | null;
-  reps: number | null;
+export type SetRowSet = SetLike & {
   durationSec: number | null;
   rpe: number | null;
-  completed: boolean;
   isPrWeight: boolean;
   isPrE1rm: boolean;
   isPrReps: boolean;
@@ -30,7 +25,7 @@ type Props = {
   /** "W", "1", "D", "F" */
   label: string;
   set: SetRowSet;
-  /** exercise type: what the KG and REPS cells hold */
+  /** exercise type: which numbers it has */
   type: string;
   /** last time at this place, e.g. "60 × 10" */
   previous: string | null;
@@ -44,21 +39,28 @@ type Props = {
 function Running({ since }: { since: number }) {
   const now = useNow(1000, useFocused());
   return (
-    <Text variant="verb" color="alertText" tabular style={styles.cell}>
+    <Text variant="verb" color="alertText" tabular>
       {clock(now - since)}
     </Text>
   );
 }
 
+const isTimed = (type: string) => type === 'duration' || type === 'distance_duration';
+
+/** The weight with its unit; '' for none. */
 function loadText(s: SetRowSet, type: string) {
-  if (type === 'bodyweight_reps') {
-    const a = s.addedOrAssistKg ?? 0;
-    return a > 0 ? `+${kg(a)}` : a < 0 ? `−${kg(-a)}` : '–';
-  }
-  if (type === 'duration' || type === 'distance_duration') {
-    return s.durationSec != null ? `${s.durationSec}${strings.workout.seconds}` : '–';
-  }
-  return kg(s.weightKg);
+  const { kg: unit } = strings.units;
+  if (type !== 'bodyweight_reps') return s.weightKg == null ? '' : `${kg(s.weightKg)} ${unit}`;
+  const a = s.addedOrAssistKg ?? 0;
+  return a ? `${a > 0 ? '+' : '−'}${kg(Math.abs(a))} ${unit}` : '';
+}
+
+/** "62.5 kg × 8", "+5 kg × 8", "8 reps", "45 s"; a dash with no numbers yet. */
+function setText(s: SetRowSet, type: string) {
+  if (isTimed(type)) return formatSet(s, type);
+  const load = loadText(s, type);
+  const reps = s.reps == null ? '' : load ? String(s.reps) : strings.workout.spokenReps(s.reps);
+  return [load, reps].filter(Boolean).join(' × ') || '–';
 }
 
 /** "set 2, 60 kg, 8 reps", "warm-up, 20 kg, 10 reps", "set 1, 45 seconds" for TalkBack. */
@@ -66,15 +68,16 @@ function spokenSet(label: string, s: SetRowSet, type: string) {
   const w = strings.workout;
   const name =
     s.setType === 'normal' ? w.setNumber(label) : w.setTypeNames[s.setType].toLowerCase();
-  const timed = type === 'duration' || type === 'distance_duration';
-  const load = loadText(s, type);
-  const parts = timed
+  const parts = isTimed(type)
     ? [s.durationSec != null && w.spokenSeconds(s.durationSec)]
-    : [load !== '–' && `${load} ${strings.units.kg}`, s.reps != null && w.spokenReps(s.reps)];
+    : [loadText(s, type), s.reps != null && w.spokenReps(s.reps)];
   return [name, ...parts].filter(Boolean).join(', ');
 }
 
-/** SET · PREVIOUS · KG · REPS · RPE · ✓ (spec §7.2.1 C). Tap a value to adjust it; ✓ logs the set. */
+/**
+ * One set as you would write it down: "1  62.5 kg × 8", and ✓ to log it. Tap the numbers to change
+ * them. RPE shows once it is given; last time's numbers only while they differ from these.
+ */
 export const SetRow = memo(function SetRow({
   label,
   set,
@@ -88,11 +91,11 @@ export const SetRow = memo(function SetRow({
   const { c } = useTheme();
   const done = set.completed;
   const ink = done ? 'onSession' : 'ink';
-  const timed = type === 'duration' || type === 'distance_duration';
   const pr = done && (set.isPrWeight || set.isPrE1rm || set.isPrReps);
   // a set that was already done when the row appeared keeps its sticker; only a fresh tick slaps
   const [doneBefore] = useState(done);
   const spoken = spokenSet(label, set, type);
+  const last = previous && !done && previous !== formatSet(set, type) ? previous : null;
   return (
     <View style={[styles.row, done && { backgroundColor: c.sessionTile }]}>
       <PressableScale
@@ -106,50 +109,30 @@ export const SetRow = memo(function SetRow({
           {label}
         </Text>
       </PressableScale>
-      <Text
-        variant="caption"
-        color={done ? 'onSession2' : 'ink2'}
-        tabular
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        accessible={!!previous}
-        accessibilityLabel={`${strings.workout.previous} ${previous}`}
-        style={styles.prev}
-      >
-        {previous ?? '–'}
-      </Text>
       <PressableScale
         onPress={onEdit}
-        accessibilityLabel={strings.workout.editSet(spoken)}
+        accessibilityLabel={[strings.workout.editSet(spoken), last && strings.workout.last(last)]
+          .filter(Boolean)
+          .join(', ')}
         style={styles.values}
       >
         {timerStartedAt ? (
           <Running since={timerStartedAt} />
         ) : (
-          <Text
-            variant="verb"
-            color={ink}
-            tabular
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={styles.cell}
-          >
-            {loadText(set, type)}
+          <Text variant="verb" color={ink} tabular numberOfLines={1}>
+            {setText(set, type)}
           </Text>
         )}
-        <Text
-          variant="verb"
-          color={ink}
-          tabular
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={styles.cell}
-        >
-          {timed ? '' : (set.reps ?? '–')}
-        </Text>
-        <Text variant="caption" color={done ? 'onSession2' : 'ink2'} tabular style={styles.rpe}>
-          {set.rpe ?? '–'}
-        </Text>
+        {set.rpe === null ? null : (
+          <Text variant="caption" color={done ? 'onSession2' : 'ink2'} tabular>
+            {`${strings.workout.rpe} ${set.rpe}`}
+          </Text>
+        )}
+        {last ? (
+          <Text variant="caption" color="ink2" tabular numberOfLines={1} style={styles.last}>
+            {strings.workout.last(last)}
+          </Text>
+        ) : null}
       </PressableScale>
       <PressableScale
         haptic
@@ -165,6 +148,7 @@ export const SetRow = memo(function SetRow({
       {pr ? (
         <Sticker
           label={strings.stickers.newBest}
+          feel="record"
           tilt={-6}
           slap={!doneBefore}
           style={styles.sticker}
@@ -173,43 +157,6 @@ export const SetRow = memo(function SetRow({
     </View>
   );
 });
-
-/** Column labels above the rows; widths match SetRow. Silent: each row speaks its own units. */
-export function SetHeader({ timed }: { timed: boolean }) {
-  const w = strings.workout;
-  return (
-    <View
-      style={styles.header}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Text
-        variant="label"
-        color="ink2"
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={styles.setCell}
-      >
-        {w.set}
-      </Text>
-      <Text variant="label" color="ink2" numberOfLines={1} adjustsFontSizeToFit style={styles.prev}>
-        {w.previous}
-      </Text>
-      <View style={styles.values}>
-        <Text variant="label" color="ink2" style={styles.cell}>
-          {timed ? w.time : w.kg}
-        </Text>
-        <Text variant="label" color="ink2" style={styles.cell}>
-          {timed ? '' : w.reps}
-        </Text>
-        <Text variant="label" color="ink2" style={styles.rpe}>
-          {w.rpe}
-        </Text>
-      </View>
-      <View style={styles.tickSpace} />
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   row: {
@@ -220,19 +167,16 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingHorizontal: space.xxs,
   },
-  header: {
+  setCell: { width: 26, alignItems: 'center' },
+  setButton: { minHeight: 44, justifyContent: 'center' },
+  values: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-    paddingHorizontal: space.xxs,
+    minHeight: 48,
   },
-  setCell: { width: 26, alignItems: 'center' },
-  setButton: { minHeight: 44, justifyContent: 'center' },
-  prev: { width: 78 },
-  values: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 44 },
-  cell: { flex: 1, textAlign: 'center' },
-  rpe: { width: 30, textAlign: 'center' },
+  last: { flex: 1, textAlign: 'right' },
   tick: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  tickSpace: { width: 40 },
   sticker: { position: 'absolute', right: 46, top: -10 },
 });

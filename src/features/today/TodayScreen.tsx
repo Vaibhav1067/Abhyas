@@ -2,11 +2,11 @@ import { router } from 'expo-router';
 import { Fragment, type ReactNode, useCallback, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { type BoardTile, boardRows, visibleSections } from '@/domain/today';
+import { type BoardTile, boardRows, type SectionKey, visibleSections } from '@/domain/today';
 import { attempt } from '@/features/fuel/attempt';
 import { FocusTile } from '@/features/focus/components/FocusTile';
 import { useDayScore } from '@/features/insights/useDayScore';
-import { useProfile, useSettings } from '@/features/settings/repo';
+import { useSettings } from '@/features/settings/repo';
 import { useNow } from '@/features/train/useNow';
 import { strings } from '@/strings';
 import { space } from '@/theme/tokens';
@@ -26,21 +26,20 @@ import { QuickAddSheet } from './components/QuickAddSheet';
 import { SessionTile } from './components/SessionTile';
 import {
   DsaTile,
+  otherStreaks,
   ProteinTile,
   RitualsTile,
   StreakTile,
-  streakLine,
   WaterTile,
 } from './components/tiles';
 import { useTodayBoard } from './useTodayBoard';
 import { useWeather } from './useWeather';
 
-/** Today: the brief, then the bento board in the user's order, closed up around what is hidden. */
+/** Today: the next thing, then the bento board in the user's order, closed up around what is hidden. */
 export function TodayScreen() {
   const today = useToday();
   const now = useNow(30_000);
   const { settings } = useSettings();
-  const { profile } = useProfile();
   const { score } = useDayScore(today);
   const weather = useWeather(settings, now);
   const board = useTodayBoard(today, now, settings);
@@ -49,8 +48,20 @@ export function TodayScreen() {
   const clearUndo = useCallback(() => setUndo(null), []);
 
   const sections = visibleSections(settings.todayLayout, settings.modules);
-  // no habits due: an empty dot grid says nothing, so its neighbour takes the row
-  const shown = sections.filter((k) => k !== 'rituals' || board.rituals.total > 0);
+  const { rituals, ahead } = board;
+  // a section with nothing to say leaves its place to the next one
+  const quiet: Partial<Record<SectionKey, boolean>> = {
+    rituals: !rituals.total,
+    habits: rituals.any && !rituals.open.length,
+    ahead: !ahead.exam && !ahead.next.length,
+  };
+  const grid = boardRows(sections.filter((k) => !quiet[k]));
+  const tiles = grid.flat(2);
+  const takeBack = (message: string, take: () => void) =>
+    setUndo(undoState(message, () => attempt(take)));
+  const streaks = tiles.some((tile) => tile.key === 'streak') ? otherStreaks(board.streaks) : '';
+  // Mochi floats in the tall water tile; without one it sits at the foot of the board
+  const afloat = tiles.some((tile) => tile.key === 'water' && tile.rows === 2);
 
   function section({ key, rows }: BoardTile): ReactNode {
     switch (key) {
@@ -68,17 +79,21 @@ export function TodayScreen() {
       case 'streak':
         return <StreakTile streaks={board.streaks} rows={rows} />;
       case 'session':
-        return <SessionTile session={board.session} overload={settings.overload} />;
+        return <SessionTile session={board.session} />;
       case 'rituals':
-        return <RitualsTile rituals={board.rituals} rows={rows} />;
+        return <RitualsTile rituals={rituals} rows={rows} />;
       case 'water':
-        return <WaterTile fuel={board.fuel} rows={rows} />;
-      case 'habits':
         return (
-          <HabitsSection rituals={board.rituals} today={today} freezes={settings.habitFreezes} />
+          <WaterTile
+            fuel={board.fuel}
+            rows={rows}
+            mochi={settings.mochiOnToday ? board.mochi : null}
+          />
         );
+      case 'habits':
+        return <HabitsSection open={rituals.open} today={today} onDone={takeBack} />;
       case 'ahead':
-        return <AheadSection ahead={board.ahead} now={now} today={today} />;
+        return <AheadSection ahead={ahead} now={now} today={today} />;
       case 'focus':
         return <FocusTile />;
     }
@@ -86,37 +101,26 @@ export function TodayScreen() {
 
   return (
     <Screen
+      bleeds
       overlay={
         <>
-          <QuickAddSheet
-            ref={sheet}
-            day={today}
-            onAdded={(message, take) => setUndo(undoState(message, () => attempt(take)))}
-          />
+          <QuickAddSheet ref={sheet} day={today} onAdded={takeBack} />
           <UndoBar state={undo} onDone={clearUndo} />
         </>
       }
     >
-      <Header
-        today={today}
-        now={now}
-        name={profile?.name ?? null}
-        weather={weather}
-        score={score}
-        dayNumber={board.loaded ? board.dayNumber : null}
-        brief={board.loaded ? board.brief : ''}
-      />
+      <Header now={now} weather={weather} score={score} next={board.loaded ? board.next : null} />
       {/* held back for the first reads, so nobody sees "no split yet" flash by */}
       {board.loaded
-        ? boardRows(shown).map((cols) => {
+        ? grid.map((cols) => {
             const id = cols[0][0].key;
             // a full section renders bare, so its label and list sit in the screen's own gap
             if (cols.length === 1) return <Fragment key={id}>{section(cols[0][0])}</Fragment>;
             return (
               <BentoRow key={id}>
-                {cols.map((tiles) => (
-                  <BentoCol key={tiles[0].key}>
-                    {tiles.map((tile) => (
+                {cols.map((col) => (
+                  <BentoCol key={col[0].key}>
+                    {col.map((tile) => (
                       <Fragment key={tile.key}>{section(tile)}</Fragment>
                     ))}
                   </BentoCol>
@@ -125,19 +129,19 @@ export function TodayScreen() {
             );
           })
         : null}
-      {board.loaded && sections.length && !shown.length ? (
-        // only the rituals tile is on, and nothing is due
+      {board.loaded && sections.length && !grid.length ? (
+        // only sections with nothing to say are on
         <Text color="ink2">{strings.habits.noneDue}</Text>
       ) : null}
       {board.loaded && !sections.length ? (
         <EmptyState note={strings.today.allHidden} onPress={() => router.push('/settings/today')} />
       ) : null}
-      {board.loaded && shown.includes('streak') ? (
+      {board.loaded && streaks ? (
         <Text variant="label" color="ink2" style={styles.streaks}>
-          {streakLine(board.streaks)}
+          {streaks}
         </Text>
       ) : null}
-      {board.loaded && settings.mochiOnToday ? <Mochi pose={board.mochi} /> : null}
+      {board.loaded && settings.mochiOnToday && !afloat ? <Mochi pose={board.mochi} /> : null}
     </Screen>
   );
 }

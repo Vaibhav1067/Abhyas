@@ -2,9 +2,6 @@ import { router } from 'expo-router';
 import { ArrowRight } from 'phosphor-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import type { AppSettings } from '@/domain/settings';
-import { attempt } from '@/features/fuel/attempt';
-import { startWorkout } from '@/features/train/repo';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -19,19 +16,26 @@ const t = strings.today;
 const tr = strings.train;
 const CIRCLE = 54;
 
-/** The line above, the verb, and where a tap goes. */
-function describe(s: Session, overload: AppSettings['overload']) {
+type Words = {
+  /** the line above */
+  meta: string;
+  verb: string;
+  /** for a screen reader, when the arrow alone says what a tap does */
+  spoken?: string;
+  go: () => void;
+};
+
+function describe(s: Session): Words {
   switch (s.kind) {
     case 'running':
       return { meta: tr.inProgress, verb: t.resume, go: () => router.push('/train/workout') };
     case 'day':
       return {
-        meta: `${s.name} · ${tr.meta(s.exercises, s.minutes)}`,
-        verb: t.beginSession,
-        go: () => {
-          const prefs = { overload, deload: s.deload };
-          if (attempt(() => startWorkout(s.dayId, prefs))) router.push('/train/workout');
-        },
+        meta: tr.meta(s.exercises, s.minutes),
+        verb: s.name,
+        spoken: t.beginSession,
+        // navigate, not push: a double tap must not leave a second preview under the workout
+        go: () => router.navigate({ pathname: '/train/start', params: { dayId: s.dayId } }),
       };
     case 'done':
       return {
@@ -60,16 +64,10 @@ function describe(s: Session, overload: AppSettings['overload']) {
   }
 }
 
-/** Today's session: begin it, resume the running one, or see that it is done or a rest day. */
-export function SessionTile({
-  session,
-  overload,
-}: {
-  session: Session;
-  overload: AppSettings['overload'];
-}) {
+/** Today's session: preview it, resume the running one, or see that it is done or a rest day. */
+export function SessionTile({ session }: { session: Session }) {
   const { c } = useTheme();
-  const { meta, verb, go } = describe(session, overload);
+  const { meta, verb, spoken, go } = describe(session);
   const running = session.kind === 'running';
   const act = running || session.kind === 'day';
   const best = session.kind === 'done' && session.bests > 0;
@@ -78,7 +76,9 @@ export function SessionTile({
       tone="sessionTile"
       breathe={act}
       onPress={go}
-      accessibilityLabel={[verb, meta, best && strings.stickers.newBest].filter(Boolean).join(', ')}
+      accessibilityLabel={[spoken, verb, meta, best && strings.stickers.newBest]
+        .filter(Boolean)
+        .join(', ')}
     >
       <View style={styles.row}>
         <View style={styles.flex}>

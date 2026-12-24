@@ -22,9 +22,11 @@ import {
   type PrFlags,
   prefillSets,
   restAfterTick,
+  restoreSets,
   warmupSets,
   workoutPrs,
 } from '@/domain/lifting';
+import { type Effort, effortSets } from '@/domain/effort';
 import { deload } from '@/domain/progress';
 import { type QuickLog, quickSets } from '@/domain/quicklog';
 import { readSetting } from '@/domain/settings';
@@ -470,9 +472,12 @@ const liveSets = (tx: Db, weId: string) =>
     .orderBy(asc(sets.sortOrder))
     .all();
 
-/** Completed sets of the latest finished session with this exercise (before `before`, if given). */
-export function lastSessionSets(tx: Db, exerciseId: string, before?: number): SetRow[] {
-  const last = tx
+/** How far back to look for sets that the last sessions left out. */
+const LOOK_BACK = 6;
+
+/** Completed sets of the latest finished sessions with this exercise, newest first. */
+function lastSessions(tx: Db, exerciseId: string, before: number): SetRow[][] {
+  return tx
     .select({ weId: we.id })
     .from(we)
     .innerJoin(workouts, eq(we.workoutId, workouts.id))
@@ -482,27 +487,40 @@ export function lastSessionSets(tx: Db, exerciseId: string, before?: number): Se
         isNull(we.deletedAt),
         eq(workouts.status, 'done'),
         isNull(workouts.deletedAt),
-        before !== undefined ? lt(workouts.startedAt, before) : undefined,
+        lt(workouts.startedAt, before),
       ),
     )
     .orderBy(desc(workouts.startedAt), desc(we.sortOrder))
-    .get();
-  return last ? liveSets(tx, last.weId).filter((s) => s.completed) : [];
+    .limit(LOOK_BACK)
+    .all()
+    .map((x) => liveSets(tx, x.weId).filter((s) => s.completed));
 }
 
-/** `deload`: this is a deload week, so prefills take −10 % and a third fewer sets. */
-export type StartPrefs = { overload: OverloadPrefs; deload?: boolean };
+/**
+ * `deload`: this is a deload week, so prefills take −10 % and a third fewer sets.
+ * `effort`: a light day has fewer sets and no overload step, a hard one an extra set; it is
+ * ignored in a deload week, which already sets the pace.
+ */
+export type StartPrefs = { overload: OverloadPrefs; deload?: boolean; effort?: Effort };
 
-/** Sets for an exercise added to a workout: last time's (with the overload hint) or a fresh row. */
-function seedSets(
+export type PlannedSet = ReturnType<typeof prefillSets>[number];
+
+/** The sets an exercise starts with: last time's (with the overload hint) or fresh rows. */
+function plannedSets(
   tx: Db,
-  weId: string,
   ex: ExerciseRow,
-  target: { sets: number; repMin: number | null; repMax: number | null },
+  target: {
+    sets: number;
+    repMin: number | null;
+    repMax: number | null;
+    /** `sets` is already what is left to do, so deload and effort don't change it again */
+    exact?: boolean;
+  },
   prefs: StartPrefs,
   before: number,
-) {
-  const last = lastSessionSets(tx, ex.id, before);
+): PlannedSet[] {
+  const sessions = lastSessions(tx, ex.id, before);
+  const last = sessions[0] ?? [];
   const perSide = last.find((s) => s.setType !== 'warmup')?.perSide ?? defaultPerSide(ex.equipment);
   const addKg =
     ex.type === 'weight_reps'
@@ -513,22 +531,38 @@ function seedSets(
           step: weightStep(ex),
         })
       : null;
-  const easy = prefs.deload ? deload(null, target.sets, weightStep(ex)).sets : target.sets;
-  const rows = prefillSets(last, easy, {
+  const effort = prefs.effort ?? 'normal';
+  const count = target.exact
+    ? target.sets
+    : prefs.deload
+      ? deload(null, target.sets, weightStep(ex)).sets
+      : effortSets(target.sets, effort);
+  return prefillSets(restoreSets(sessions, count), count, {
     repMin: target.repMin,
     repMax: target.repMax,
-    addKg: prefs.deload ? null : addKg,
+    addKg: prefs.deload || effort === 'light' ? null : addKg,
     perSide,
   })
-    .slice(0, easy)
+    .slice(0, count)
     .map((r) =>
       prefs.deload && r.weightKg !== null
         ? { ...r, weightKg: deload(r.weightKg, 1, weightStep(ex)).weightKg }
         : r,
     );
+}
+
+/** Writes an exercise's starting sets into a workout. */
+function seedSets(
+  tx: Db,
+  weId: string,
+  ex: ExerciseRow,
+  target: Parameters<typeof plannedSets>[2],
+  prefs: StartPrefs,
+  before: number,
+) {
   tx.insert(sets)
     .values(
-      rows.map((r, n) => ({
+      plannedSets(tx, ex, target, prefs, before).map((r, n) => ({
         ...r,
         workoutExerciseId: weId,
         sortOrder: n,
@@ -572,8 +606,62 @@ export function startWorkout(
       })
       .run();
     if (day?.templateId) fillFromTemplate(tx, workoutId, day.templateId, o.prefs, o.now);
+    // for exercises added or swapped in while it runs
+    setSetting(tx, 'workoutEffort', o.prefs.effort ?? 'normal');
     return workoutId;
   });
+}
+
+/** The running workout's effort; a past one being edited has none. */
+function effortOf(tx: Db, w: { status: string }): Effort {
+  if (w.status !== 'in_progress') return 'normal';
+  const row = tx
+    .select()
+    .from(schema.settings)
+    .where(eq(schema.settings.key, 'workoutEffort'))
+    .get();
+  return row ? readSetting('workoutEffort', row.value) : 'normal';
+}
+
+const templateItems = (tx: Db, templateId: string) =>
+  tx
+    .select({ item: te, exercise: exercises })
+    .from(te)
+    .innerJoin(exercises, eq(te.exerciseId, exercises.id))
+    .where(eq(te.templateId, templateId))
+    .orderBy(asc(te.sortOrder))
+    .all();
+
+export type PreviewExercise = {
+  exerciseId: string;
+  name: string;
+  type: string;
+  supersetGroup: number | null;
+  restSec: number | null;
+  sets: PlannedSet[];
+};
+
+/** What `startWorkout` would put in the workout for this split day, without writing anything. */
+export function previewWorkout(
+  d: SyncDb,
+  o: { programDayId: string; now: number; prefs: StartPrefs },
+): PreviewExercise[] {
+  const day = d.select().from(programDays).where(eq(programDays.id, o.programDayId)).get();
+  if (!day?.templateId) return [];
+  return templateItems(d, day.templateId).map(({ item, exercise }) => ({
+    exerciseId: exercise.id,
+    name: exercise.name,
+    type: exercise.type,
+    supersetGroup: item.supersetGroup,
+    restSec: item.restSec,
+    sets: plannedSets(
+      d,
+      exercise,
+      { sets: item.targetSets, repMin: item.repMin, repMax: item.repMax },
+      o.prefs,
+      o.now,
+    ),
+  }));
 }
 
 /** The split day's exercises, each with sets prefilled from its last session before `before`. */
@@ -586,13 +674,7 @@ function fillFromTemplate(
 ) {
   {
     {
-      const items = tx
-        .select({ item: te, exercise: exercises })
-        .from(te)
-        .innerJoin(exercises, eq(te.exerciseId, exercises.id))
-        .where(eq(te.templateId, templateId))
-        .orderBy(asc(te.sortOrder))
-        .all();
+      const items = templateItems(tx, templateId);
       items.forEach(({ item, exercise }, n) => {
         const weId = newId();
         tx.insert(we)
@@ -756,7 +838,8 @@ export type TickResult = { pr: PrFlags; restSec: number | null };
 
 /**
  * Ticks (or unticks) a set. Returns its records and how long to rest: the template's rest, the
- * default if none, or null mid-superset (the next exercise of the round comes first).
+ * default if none, or null mid-superset (the next exercise of the round comes first). Working sets
+ * after it that have no weight yet (a first time) take this one's.
  */
 export function setCompleted(d: SyncDb, setId: string, completed: boolean): TickResult {
   return d.transaction((tx) => {
@@ -766,12 +849,21 @@ export function setCompleted(d: SyncDb, setId: string, completed: boolean): Tick
     const { we: row, workout, exercise } = workoutOf(tx, s.workoutExerciseId);
     const flags = recomputePrs(tx, workout.id, exercise.id);
     if (!completed) return { pr: NO_PR, restSec: null };
+    if (exercise.type === 'weight_reps' && s.weightKg != null && s.setType !== 'warmup') {
+      for (const y of liveSets(tx, row.id)) {
+        if (y.sortOrder <= s.sortOrder || y.completed) continue;
+        if (y.weightKg != null || y.setType === 'warmup') continue;
+        tx.update(sets).set({ weightKg: s.weightKg }).where(eq(sets.id, y.id)).run();
+      }
+    }
     let rest = true;
-    if (row.supersetGroup !== null) {
+    // warm-ups come before the rounds: each has its own rest
+    if (row.supersetGroup !== null && s.setType !== 'warmup') {
+      const working = (weId: string) => liveSets(tx, weId).filter((y) => y.setType !== 'warmup');
       const group = liveExercises(tx, workout.id)
         .filter((x) => x.supersetGroup === row.supersetGroup)
-        .map((x) => ({ id: x.id, rounds: liveSets(tx, x.id).map((y) => y.completed) }));
-      const round = liveSets(tx, row.id).findIndex((y) => y.id === setId);
+        .map((x) => ({ id: x.id, rounds: working(x.id).map((y) => y.completed) }));
+      const round = working(row.id).findIndex((y) => y.id === setId);
       rest = restAfterTick(group, row.id, round);
     }
     const target = targetsFor(tx, workout.templateId, exercise.id);
@@ -912,7 +1004,14 @@ export function addWorkoutExercise(
         sortOrder: (list[list.length - 1]?.sortOrder ?? -1) + 1,
       })
       .run();
-    seedSets(tx, weId, ex, { sets: 3, repMin: null, repMax: null }, prefs, w.startedAt);
+    seedSets(
+      tx,
+      weId,
+      ex,
+      { sets: 3, repMin: null, repMax: null },
+      { effort: effortOf(tx, w), ...prefs },
+      w.startedAt,
+    );
     return weId;
   });
 }
@@ -972,8 +1071,8 @@ export function replaceWorkoutExercise(
       tx,
       target,
       ex,
-      { sets: count, repMin: t?.repMin ?? null, repMax: t?.repMax ?? null },
-      prefs,
+      { sets: count, repMin: t?.repMin ?? null, repMax: t?.repMax ?? null, exact: true },
+      { effort: effortOf(tx, workout), ...prefs },
       workout.startedAt,
     );
     return target;
@@ -1032,10 +1131,14 @@ export function setWorkoutMeta(
     .run();
 }
 
+/** ms after the last set: by then nobody still trains, it was only never finished */
+const FORGOTTEN = 2 * 3600000;
+
 /**
  * Finishes a workout: unticked sets are dropped, exercises with nothing done are dropped, records
  * are re-judged, and a rotation moves on if this was today's planned session. With nothing ticked
  * at all it is discarded instead (an empty session must not count as trained): returns false.
+ * One finished hours late ended with its last set.
  */
 export function finishWorkout(
   d: SyncDb,
@@ -1051,14 +1154,17 @@ export function finishWorkout(
       tx.delete(workouts).where(eq(workouts.id, workoutId)).run();
       return false;
     }
+    let last = 0;
     for (const x of list) {
       const all = liveSets(tx, x.id);
+      for (const s of all) if (s.completed) last = Math.max(last, s.updatedAt);
       const open = all.filter((s) => !s.completed).map((s) => s.id);
       if (open.length) tx.delete(sets).where(inArray(sets.id, open)).run();
       if (open.length === all.length) tx.delete(we).where(eq(we.id, x.id)).run();
     }
+    const end = o.now - last > FORGOTTEN ? last : o.now;
     tx.update(workouts)
-      .set({ status: 'done', endedAt: Math.max(o.now, w.startedAt) })
+      .set({ status: 'done', endedAt: Math.max(end, w.startedAt) })
       .where(eq(workouts.id, workoutId))
       .run();
     for (const exId of new Set(list.map((x) => x.exerciseId))) recomputePrs(tx, workoutId, exId);

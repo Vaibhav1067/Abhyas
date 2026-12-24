@@ -17,23 +17,26 @@ import {
 } from '@/domain/schedule';
 import { estimateMinutes } from '@/domain/templates';
 import { isDeloadWeek, monthStart, prCount } from '@/domain/progress';
+import { weekTrail } from '@/domain/weekTrail';
 import { useSettings } from '@/features/settings/repo';
 import { strings } from '@/strings';
-import { useTheme } from '@/theme/ThemeProvider';
 import { bento, space } from '@/theme/tokens';
-import { BentoRow, BentoTile } from '@/ui/BentoTile';
+import { BentoTile } from '@/ui/BentoTile';
 import { Button } from '@/ui/Button';
-import { Chip, ChipRow } from '@/ui/Choice';
-import { DotNumber } from '@/ui/DotNumber';
+import { Chip } from '@/ui/Choice';
 import { EmptyState } from '@/ui/EmptyState';
-import { Row, Separator } from '@/ui/HairlineList';
+import { HairlineList, Row } from '@/ui/HairlineList';
 import { LiveDot } from '@/ui/LiveDot';
+import { Poster } from '@/ui/Poster';
+import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Sheet, type SheetRef } from '@/ui/Sheet';
 import { Headline, Text } from '@/ui/Text';
-import { isoWeekday } from '@/utils/dates';
+import { addDays, isoWeekday } from '@/utils/dates';
 import { useToday } from '@/utils/useToday';
 
+import { MuscleTile } from './components/MuscleTile';
+import { WeekTrail } from './components/WeekTrail';
 import { kg } from './useNow';
 
 import {
@@ -47,12 +50,15 @@ import {
   useActiveWorkout,
   useBodyWeights,
   useDoneSets,
-  useExercises,
   useWorkoutsBetween,
 } from './repo';
 
 const minutesOf = (d: DayWithItems) =>
   estimateMinutes(d.items.map((i) => ({ sets: i.targetSets, restSec: i.restSec })));
+
+const ARROW = 54;
+/** the hero tile's letters, under its label */
+const POSTER = 138;
 
 /** The hero tile's circle. Only drawn: a real button here swallowed the tap and did nothing. */
 const Arrow = () => (
@@ -61,24 +67,25 @@ const Arrow = () => (
     accessibilityElementsHidden
     importantForAccessibility="no-hide-descendants"
   >
-    <Button variant="circle" label={strings.train.begin} size={54} />
+    <Button variant="circle" label={strings.train.begin} size={ARROW} />
   </View>
 );
 
-/** Train: today's split day with Begin, the week as 7 tiles, quick controls, split and library. */
+/** Train: today's split day with Begin, the week as a trail, the body, then a quiet list of the rest. */
 export function TrainScreen() {
-  const { c } = useTheme();
   const today = useToday();
   const { settings } = useSettings();
   const plan = useActivePlan();
   const { workout: running } = useActiveWorkout();
   const week = weekDates(today);
   const { list: weekWorkouts } = useWorkoutsBetween(week[0], week[6]);
-  const { list: library } = useExercises();
-  const monthSets = useDoneSets(monthStart(today));
+  const weekAgo = addDays(today, -6);
+  const monthFrom = monthStart(today);
+  const doneSets = useDoneSets(monthFrom < weekAgo ? monthFrom : weekAgo);
   const { list: weighIns } = useBodyWeights();
   const sheet = useRef<SheetRef>(null);
-  const [picking, setPicking] = useState<'swap' | 'different'>('swap');
+  /** what the sheet asks: what to change, or which day */
+  const [picking, setPicking] = useState<'swap' | 'different' | null>(null);
 
   useEffect(() => {
     attempt(() => {
@@ -87,7 +94,7 @@ export function TrainScreen() {
     });
   }, [plan.days.length, today]);
 
-  const prs = prCount(monthSets, monthStart(today));
+  const prs = prCount(doneSets, monthFrom);
   const { overrides, missedHandled } = settings.trainPlan;
   const program: Program | null = plan.program
     ? { mode: plan.program.mode, days: plan.days, rotationIndex: plan.rotationIndex }
@@ -100,11 +107,17 @@ export function TrainScreen() {
   const planned = program ? planFor(program, overrides, today, today) : { kind: 'none' as const };
   const day =
     planned.kind === 'day' ? (plan.days.find((d) => d.id === planned.day.id) ?? null) : null;
+  const runningName =
+    plan.days.find((d) => d.id === running?.programDayId)?.name ?? strings.train.emptyWorkout;
   const missed = program ? missedSession(program, overrides, today, doneDays, missedHandled) : null;
 
   const missedText = missed
     ? strings.train.missed(missed.day.name, strings.split.weekdays[isoWeekday(missed.date) - 1])
     : '';
+
+  const trail = weekTrail(week, today, doneDays, (date) =>
+    program ? planFor(program, overrides, date, today) : null,
+  );
 
   const savePlan = (o: Overrides, handled = missedHandled) =>
     attempt(() => setTrainPlan({ overrides: o, missedHandled: handled }));
@@ -113,10 +126,19 @@ export function TrainScreen() {
     plan.program?.deloadEveryWeeks ?? null,
     today,
   );
-  const prefs = { overload: settings.overload, deload: deloadNow };
 
-  function begin(programDayId: string | null) {
-    if (attempt(() => startWorkout(programDayId, prefs))) router.push('/train/workout');
+  /** A split day is previewed first; an empty workout has nothing to show and starts at once. */
+  function begin(dayId: string | null) {
+    // navigate, not push: a double tap must not leave a second preview under the workout
+    if (dayId) return router.navigate({ pathname: '/train/start', params: { dayId } });
+    const prefs = { overload: settings.overload, deload: deloadNow };
+    if (attempt(() => startWorkout(null, prefs))) router.push('/train/workout');
+  }
+
+  /** One of the sheet's changes to today's plan. */
+  function change(o: Overrides) {
+    sheet.current?.dismiss();
+    savePlan(o);
   }
 
   function pick(id: string | null) {
@@ -125,69 +147,130 @@ export function TrainScreen() {
     savePlan(swapToday(program, overrides, today, id));
   }
 
-  const headline = running
-    ? strings.train.inProgress
-    : !program
-      ? strings.train.noSplit
+  // a planned or running workout is named by its tile
+  const headline =
+    running || !program
+      ? strings.train.title
       : doneToday
         ? strings.train.doneToday
         : planned.kind === 'day'
-          ? planned.day.name
+          ? strings.train.title
           : planned.kind === 'skipped'
             ? strings.train.skipped
             : planned.kind === 'rest'
               ? strings.train.restDay
               : strings.train.freeDay;
+  const splitName = plan.program?.name ?? strings.settings.noSplit;
+  const weight = weighIns[0] && `${kg(weighIns[0].weightKg)} ${strings.units.kg}`;
 
   return (
     <Screen
       overlay={
         <Sheet
           ref={sheet}
-          title={picking === 'swap' ? strings.train.pickDay : strings.train.pickWorkout}
+          title={
+            picking === 'swap'
+              ? strings.train.pickDay
+              : picking === 'different'
+                ? strings.train.pickWorkout
+                : strings.train.changeToday
+          }
         >
-          <View>
-            {plan.days
-              .filter((d) => d.kind !== 'rest')
-              .map((d) => (
-                <View key={d.id}>
+          {picking ? (
+            <HairlineList>
+              {plan.days
+                .filter((d) => d.kind !== 'rest')
+                .map((d) => (
                   <Row
+                    key={d.id}
                     title={d.name}
                     subtitle={strings.train.meta(d.items.length, minutesOf(d))}
                     onPress={() => pick(d.id)}
                   />
-                  <Separator />
-                </View>
-              ))}
-            {picking === 'different' ? (
-              <Row title={strings.train.emptyWorkout} onPress={() => pick(null)} />
-            ) : null}
-          </View>
+                ))}
+              {picking === 'different' ? (
+                <Row title={strings.train.emptyWorkout} onPress={() => pick(null)} />
+              ) : null}
+            </HairlineList>
+          ) : program ? (
+            <HairlineList>
+              {overrides[today] ? (
+                <Row
+                  title={strings.train.undoToday}
+                  onPress={() => change(clearToday(overrides, today))}
+                />
+              ) : null}
+              {planned.kind === 'day'
+                ? [
+                    <Row
+                      key="swap"
+                      title={strings.train.swap}
+                      onPress={() => setPicking('swap')}
+                    />,
+                    <Row
+                      key="move"
+                      title={strings.train.moveTomorrow}
+                      onPress={() => change(moveToTomorrow(program, overrides, today))}
+                    />,
+                    <Row
+                      key="rest"
+                      title={strings.train.rest}
+                      onPress={() => change(markRest(overrides, today))}
+                    />,
+                    <Row
+                      key="skip"
+                      title={strings.train.skip}
+                      onPress={() => {
+                        if (program.mode === 'rotation') attempt(advanceRotation);
+                        change(markSkipped(overrides, today));
+                      }}
+                    />,
+                  ]
+                : null}
+              <Row title={strings.train.different} onPress={() => setPicking('different')} />
+            </HairlineList>
+          ) : null}
         </Sheet>
       }
     >
       <View style={styles.header}>
-        <Headline>{`${headline.replace(/\.$/, '')}.`}</Headline>
+        <View style={styles.headline}>
+          <Headline>{headline}</Headline>
+        </View>
+        {program && !running && !doneToday ? (
+          <PressableScale
+            haptic
+            accessibilityLabel={strings.train.changeToday}
+            onPress={() => {
+              setPicking(null);
+              sheet.current?.present();
+            }}
+            style={styles.change}
+          >
+            <Text variant="verb" color="ink2">
+              {strings.train.change}
+            </Text>
+          </PressableScale>
+        ) : null}
       </View>
 
       {running ? (
         <BentoTile
           tone="sessionTile"
           rows={2}
+          clip
           breathe
           onPress={() => router.push('/train/workout')}
-          accessibilityLabel={strings.train.resume}
+          accessibilityLabel={`${strings.train.resume}, ${runningName}`}
         >
           <View style={styles.inline}>
             <LiveDot />
             <Text variant="label" color="onSession2">
-              {strings.train.inProgress}
-            </Text>
-          </View>
-          <View style={styles.bottomRow}>
-            <Text variant="title" color="onSession" style={styles.flex}>
               {strings.train.resume}
             </Text>
+          </View>
+          <Poster word={runningName} max={POSTER} aside={ARROW + space.xs} color="onSession" />
+          <View style={styles.corner}>
             <Arrow />
           </View>
         </BentoTile>
@@ -200,17 +283,21 @@ export function TrainScreen() {
         <BentoTile
           tone="sessionTile"
           rows={2}
+          clip
           breathe={!!day && !doneToday}
           onPress={() => begin(day?.id ?? null)}
           accessibilityLabel={`${strings.train.begin}, ${day?.name ?? strings.train.emptyWorkout}`}
         >
           <Text variant="label" color="onSession2">
-            {day ? strings.train.meta(day.items.length, minutesOf(day)) : strings.train.beginEmpty}
+            {day ? strings.train.meta(day.items.length, minutesOf(day)) : strings.train.begin}
           </Text>
-          <View style={styles.bottomRow}>
-            <Text variant="title" color="onSession" numberOfLines={2} style={styles.flex}>
-              {day ? day.name : strings.train.emptyWorkout}
-            </Text>
+          <Poster
+            word={day?.name ?? strings.train.emptyWorkout}
+            max={POSTER}
+            aside={ARROW + space.xs}
+            color="onSession"
+          />
+          <View style={styles.corner}>
             <Arrow />
           </View>
         </BentoTile>
@@ -239,132 +326,6 @@ export function TrainScreen() {
         </BentoTile>
       ) : null}
 
-      {program && !running && !doneToday ? (
-        <ChipRow>
-          {planned.kind === 'day' ? (
-            <>
-              <Chip
-                role="button"
-                label={strings.train.swap}
-                selected={false}
-                onPress={() => {
-                  setPicking('swap');
-                  sheet.current?.present();
-                }}
-              />
-              <Chip
-                role="button"
-                label={strings.train.moveTomorrow}
-                selected={false}
-                onPress={() => savePlan(moveToTomorrow(program, overrides, today))}
-              />
-              <Chip
-                role="button"
-                label={strings.train.skip}
-                selected={false}
-                onPress={() => {
-                  if (program.mode === 'rotation') attempt(advanceRotation);
-                  savePlan(markSkipped(overrides, today));
-                }}
-              />
-              <Chip
-                role="button"
-                label={strings.train.rest}
-                selected={false}
-                onPress={() => savePlan(markRest(overrides, today))}
-              />
-            </>
-          ) : null}
-          <Chip
-            role="button"
-            label={strings.train.different}
-            selected={false}
-            onPress={() => {
-              setPicking('different');
-              sheet.current?.present();
-            }}
-          />
-          {overrides[today] ? (
-            <Chip
-              role="button"
-              label={strings.train.undoToday}
-              selected={false}
-              onPress={() => savePlan(clearToday(overrides, today))}
-            />
-          ) : null}
-        </ChipRow>
-      ) : null}
-
-      <Text variant="label" color="ink2" style={styles.section} accessibilityRole="header">
-        {`${strings.train.week} · ${strings.train.weekDone(doneDays.size)}`}
-      </Text>
-      <View style={styles.week}>
-        {week.map((date, i) => {
-          const p = program ? planFor(program, overrides, date, today) : null;
-          const done = doneDays.has(date);
-          const rest =
-            !done && (!p || p.kind === 'rest' || p.kind === 'skipped' || p.kind === 'none');
-          const name = p && p.kind !== 'none' && p.day ? p.day.name : '';
-          return (
-            <View
-              key={date}
-              accessible
-              accessibilityLabel={strings.train.weekDayLabel(
-                strings.split.weekdays[i],
-                name,
-                done,
-                date === today,
-              )}
-              style={[
-                styles.dayTile,
-                { backgroundColor: done ? c.sessionTile : c.tile },
-                rest && styles.dim,
-              ]}
-            >
-              {/* seven columns can't grow with the font: TalkBack reads the full label */}
-              <Text variant="label" color={done ? 'onSession2' : 'ink2'} maxFontSizeMultiplier={1}>
-                {strings.split.weekdays[i]}
-              </Text>
-              <Text
-                variant="caption"
-                color={done ? 'onSession' : 'ink'}
-                numberOfLines={2}
-                maxFontSizeMultiplier={1}
-              >
-                {name}
-              </Text>
-              {date === today ? <LiveDot /> : null}
-            </View>
-          );
-        })}
-      </View>
-
-      <BentoRow>
-        <BentoTile
-          rows={2}
-          onPress={() => router.push('/train/split')}
-          accessibilityLabel={`${strings.train.mySplit}, ${plan.program?.name ?? strings.settings.noSplit}`}
-        >
-          <Text variant="label" color="ink2">
-            {strings.train.mySplit}
-          </Text>
-          <Text variant="verb" numberOfLines={2} style={styles.bottom}>
-            {plan.program?.name ?? strings.settings.noSplit}
-          </Text>
-        </BentoTile>
-        <BentoTile
-          rows={2}
-          onPress={() => router.push('/train/library')}
-          accessibilityLabel={strings.train.libraryNote(library.length)}
-        >
-          <Text variant="label" color="ink2">
-            {strings.train.library}
-          </Text>
-          <View style={styles.bottom}>
-            <DotNumber value={library.length} size={40} />
-          </View>
-        </BentoTile>
-      </BentoRow>
       {deloadNow ? (
         <BentoTile
           tone="sticker"
@@ -378,76 +339,55 @@ export function TrainScreen() {
           </Text>
         </BentoTile>
       ) : null}
-      <BentoRow>
-        <BentoTile
-          rows={2}
-          onPress={() => router.push('/train/history')}
-          accessibilityLabel={`${strings.train.prsMonth}, ${prs}`}
-        >
-          <Text variant="label" color="ink2">
-            {strings.train.prsMonth}
-          </Text>
-          <View style={styles.bottom}>
-            <DotNumber value={prs} size={40} />
-          </View>
-        </BentoTile>
-        <BentoTile
-          rows={2}
-          onPress={() => router.push('/train/body')}
-          accessibilityLabel={`${strings.train.body}, ${weighIns[0] ? `${kg(weighIns[0].weightKg)} ${strings.units.kg}` : strings.train.noWeight}`}
-        >
-          <Text variant="label" color="ink2">
-            {strings.train.body}
-          </Text>
-          <View style={styles.bottom}>
-            {weighIns[0] ? (
-              <DotNumber value={kg(weighIns[0].weightKg)} size={40} />
-            ) : (
-              <Text variant="verb">{strings.train.noWeight}</Text>
-            )}
-          </View>
-        </BentoTile>
-      </BentoRow>
-      <BentoRow>
-        <BentoTile
-          onPress={() => router.push('/train/history')}
-          accessibilityLabel={strings.train.history}
-        >
-          <Text variant="verb" style={styles.bottom}>
-            {strings.train.history}
-          </Text>
-        </BentoTile>
-        <BentoTile
-          onPress={() => router.push('/train/cardio')}
-          accessibilityLabel={strings.train.cardio}
-        >
-          <Text variant="verb" style={styles.bottom}>
-            {strings.train.cardio}
-          </Text>
-        </BentoTile>
-      </BentoRow>
+
+      <WeekTrail days={trail} />
+      <MuscleTile sets={doneSets} today={today} />
+
+      <View style={styles.more}>
+        <HairlineList>
+          <Row
+            title={strings.train.mySplit}
+            trailing={
+              // the user's own words: a long name must leave the title its room
+              <Text variant="caption" color="ink2" numberOfLines={1} style={styles.split}>
+                {splitName}
+              </Text>
+            }
+            accessibilityLabel={`${strings.train.mySplit}, ${splitName}`}
+            onPress={() => router.push('/train/split')}
+          />
+          <Row
+            title={strings.train.history}
+            trailing={prs ? strings.train.bestsMonth(prs) : undefined}
+            onPress={() => router.push('/train/history')}
+          />
+          <Row
+            title={strings.train.body}
+            trailing={weight}
+            onPress={() => router.push('/train/body')}
+          />
+          <Row title={strings.train.cardio} onPress={() => router.push('/train/cardio')} />
+          <Row title={strings.train.library} onPress={() => router.push('/train/library')} />
+        </HairlineList>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { marginTop: space.xs, marginBottom: space.xs },
+  header: {
+    marginTop: space.xs,
+    marginBottom: space.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  headline: { flex: 1 },
+  change: { minHeight: 44, justifyContent: 'center', paddingLeft: space.sm },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bottomRow: { marginTop: 'auto', flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
+  corner: { position: 'absolute', right: bento.pad, bottom: bento.pad },
   gap: { gap: space.xs },
-  flex: { flex: 1 },
-  bottom: { marginTop: 'auto' },
-  section: { marginTop: space.md },
-  week: { flexDirection: 'row', gap: 3 },
-  dayTile: {
-    flex: 1,
-    minHeight: bento.row,
-    borderRadius: 12,
-    borderCurve: 'continuous',
-    // narrow sides so "Upper" and "Lower" stay on one line on a 360 dp phone
-    paddingVertical: 5,
-    paddingHorizontal: 3,
-    gap: 2,
-  },
-  dim: { opacity: 0.45 },
+  more: { marginTop: space.md },
+  split: { flexShrink: 1, maxWidth: '60%' },
 });

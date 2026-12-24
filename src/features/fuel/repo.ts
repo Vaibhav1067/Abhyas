@@ -55,6 +55,13 @@ export function useRecentFoodIds(limit = 8): string[] {
   return useMemo(() => (data ?? []).flatMap((r) => (r.foodId ? [r.foodId] : [])), [data]);
 }
 
+/** False from the moment `day` changes until its own rows arrive: the query shows the old ones. */
+function useFresh(day: DayKey, updatedAt: Date | undefined): boolean {
+  const [asked, setAsked] = useState({ day, staleAt: updatedAt });
+  if (asked.day !== day) setAsked({ day, staleAt: updatedAt });
+  return asked.day === day && updatedAt !== asked.staleAt;
+}
+
 export type EntryRow = typeof schema.foodEntries.$inferSelect & {
   foodName: string | null;
   servingLabel: string | null;
@@ -97,22 +104,23 @@ export function useDayEntries(day: DayKey): {
       })),
     [data],
   );
-  const [asked, setAsked] = useState({ day, staleAt: updatedAt });
-  if (asked.day !== day) setAsked({ day, staleAt: updatedAt });
-  const fresh = asked.day === day && updatedAt !== asked.staleAt;
-  return { entries, loaded: updatedAt !== undefined, fresh };
+  return { entries, loaded: updatedAt !== undefined, fresh: useFresh(day, updatedAt) };
 }
 
-/** Millilitres drunk on a day. */
-export function useDayWater(day: DayKey): number {
-  const { data } = useLiveQuery(
+/** Millilitres drunk on a day; `loaded` and `fresh` as for its entries. */
+export function useDayWater(day: DayKey): { ml: number; loaded: boolean; fresh: boolean } {
+  const { data, updatedAt } = useLiveQuery(
     db
       .select({ ml: sql<number>`coalesce(sum(${schema.waterEntries.ml}), 0)` })
       .from(schema.waterEntries)
       .where(and(eq(schema.waterEntries.day, day), isNull(schema.waterEntries.deletedAt))),
     [day],
   );
-  return data?.[0]?.ml ?? 0;
+  return {
+    ml: data?.[0]?.ml ?? 0,
+    loaded: updatedAt !== undefined,
+    fresh: useFresh(day, updatedAt),
+  };
 }
 
 /**

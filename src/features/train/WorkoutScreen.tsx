@@ -1,16 +1,16 @@
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { router, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
+import { Cards, CaretLeft, ListBullets } from 'phosphor-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { SetType } from '@/domain/lifting';
-import { parseQuickLog, quickSets } from '@/domain/quicklog';
 import { defaultPlates } from '@/domain/split';
+import { nextSet } from '@/domain/workoutFlow';
 import { attempt, done } from '@/features/fuel/attempt';
 import { dayLabel } from '@/features/fuel/components/DayHeader';
 import { BackHeader } from '@/features/settings/components/Section';
-import { useSettings } from '@/features/settings/repo';
+import { setSetting, useSettings } from '@/features/settings/repo';
 import { haptics } from '@/services/haptics';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -19,15 +19,26 @@ import { Button } from '@/ui/Button';
 import { DotNumber } from '@/ui/DotNumber';
 import { EmptyState } from '@/ui/EmptyState';
 import { Field } from '@/ui/Field';
+import { HairlineList, Row } from '@/ui/HairlineList';
+import { HoldButton } from '@/ui/HoldButton';
+import { PressableScale } from '@/ui/PressableScale';
 import { Sheet, type SheetRef } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { UndoBar, type UndoState, undoState } from '@/ui/UndoBar';
 import { useFocused } from '@/ui/useFocused';
 import { useToday } from '@/utils/useToday';
 
-import { type CardAction, ExerciseCard, setLabels } from './components/ExerciseCard';
+import { ExerciseCard, setLabels } from './components/ExerciseCard';
+import {
+  type ExerciseAction,
+  ExerciseSheet,
+  type ExerciseSheetRef,
+} from './components/ExerciseSheet';
+import { FocusView, logged, nextText } from './components/FocusView';
 import { RestBar } from './components/RestBar';
 import { SetSheet } from './components/SetSheet';
+import type { SetNumbers } from './components/SetFigures';
+import { WorkoutTrack } from './components/WorkoutTrack';
 import {
   addWarmups,
   closeEdit,
@@ -35,9 +46,7 @@ import {
   duplicateSet,
   finishWorkout,
   moveWorkoutExercise,
-  quickLog,
   setCompleted,
-  setExerciseNote,
   type SetRow,
   setSetDeleted,
   setWorkoutExerciseDeleted,
@@ -50,7 +59,7 @@ import {
   type WorkoutExerciseView,
 } from './repo';
 import { startRest, stopRest } from './restTimer';
-import { clock, useNow } from './useNow';
+import { clock, elapsedSec, useNow } from './useNow';
 
 /** One array for "no previous session", so a card without one doesn't re-render. */
 const NO_SETS: SetRow[] = [];
@@ -68,55 +77,25 @@ function SessionClock({ startedAt }: { startedAt: number }) {
   return <DotNumber value={t} size={34} accessibilityLabel={`${strings.workout.elapsed} ${t}`} />;
 }
 
-/** Quick log (spec §7.2.1 C): one line like "4 × 10 @ 50" becomes ticked sets. */
-function QuickLogForm({ item, onDone }: { item: WorkoutExerciseView; onDone: () => void }) {
-  const [text, setText] = useState('');
-  const [tried, setTried] = useState(false);
-  const q = parseQuickLog(text);
-  const fits = q ? quickSets(q, item.exercise.type, false) !== null : false;
-  const error = !tried
-    ? undefined
-    : !q
-      ? strings.quickLog.invalid
-      : !fits
-        ? strings.quickLog.misfit
-        : undefined;
+/** Switches between one exercise at a time and the whole list; the choice is remembered. */
+function ViewToggle({ view, onPress }: { view: 'focus' | 'list'; onPress: () => void }) {
+  const { c } = useTheme();
+  const Glyph = view === 'focus' ? ListBullets : Cards;
   return (
-    <View style={styles.sheet}>
-      <Text variant="verb">{item.exercise.name}</Text>
-      <Field
-        label={strings.quickLog.label}
-        hint={strings.quickLog.hint}
-        input={BottomSheetTextInput}
-        value={text}
-        autoFocus
-        autoCorrect={false}
-        maxLength={40}
-        error={error}
-        onChangeText={(t) => {
-          setText(t);
-          setTried(false);
-        }}
-      />
-      <Button
-        label={strings.quickLog.log}
-        tone="sessionTile"
-        onTone="onSession"
-        onPress={() => {
-          setTried(true);
-          if (!q || !fits) return;
-          const pr = attempt(() => quickLog(item.id, q));
-          if (pr === undefined) return;
-          if (pr) haptics.success();
-          onDone();
-        }}
-      />
-    </View>
+    <PressableScale
+      haptic
+      accessibilityLabel={view === 'focus' ? strings.workout.showList : strings.workout.showFocus}
+      onPress={onPress}
+      style={[styles.icon, { backgroundColor: c.tile }]}
+    >
+      <Glyph size={22} weight="bold" color={c.ink} />
+    </PressableScale>
   );
 }
 
 /**
- * The live workout (spec §7.2.1 C). Every tap writes to the DB, so a killed app resumes here.
+ * The live workout (spec §7.2.1 C), one exercise at a time or as a list. Every tap writes to the DB,
+ * so a killed app resumes here.
  * With an `id` of a finished workout it is the editor of that past session instead: no clock or
  * rest timer, and leaving it tidies the session (unticked sets go, records are re-judged).
  */
@@ -124,7 +103,7 @@ export function WorkoutScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const today = useToday();
-  const { settings } = useSettings();
+  const { settings, loaded: settingsLoaded } = useSettings();
   const { id: editId } = useLocalSearchParams<{ id?: string }>();
   const { workout: running, loaded: runLoaded } = useActiveWorkout();
   const { workout, exercises, loaded } = useWorkout(editId ?? running?.id);
@@ -170,8 +149,7 @@ export function WorkoutScreen() {
     if (exit) navigation.dispatch(exit);
   }, [exit, navigation]);
 
-  const quickSheet = useRef<SheetRef>(null);
-  const [quickItem, setQuickItem] = useState<WorkoutExerciseView | null>(null);
+  const more = useRef<ExerciseSheetRef>(null);
   const ids = useMemo(() => exercises.map((e) => e.exerciseId), [exercises]);
   const previous = usePreviousSets(ids, workout?.startedAt ?? 0);
   const gymPlates = usePlates();
@@ -181,6 +159,7 @@ export function WorkoutScreen() {
   const [undo, setUndo] = useState<UndoState>(null);
   const clearUndo = useCallback(() => setUndo(null), []);
   const [notes, setNotes] = useState<string | null>(null);
+  const [noting, setNoting] = useState(false);
 
   const editingSet = editing
     ? exercises.find((e) => e.id === editing.weId)?.sets.find((s) => s.id === editing.setId)
@@ -192,18 +171,40 @@ export function WorkoutScreen() {
       ? setLabels(editingItem.sets)[editingItem.sets.indexOf(editingSet)]
       : '';
   // the warm-up ramp is for the first heavy barbell lift only
-  const warmUpId = exercises.find(
+  const firstLift = exercises.find(
     (e) => e.exercise.equipment === 'barbell' && e.exercise.type === 'weight_reps',
-  )?.id;
+  );
+  const warmUpId = firstLift?.sets.some((s) => s.setType === 'warmup') ? undefined : firstLift?.id;
 
+  // where the workout is: the exercise on show in focus view, or the last one ticked in the list
+  const [atId, setAtId] = useState<string | undefined>(undefined);
+
+  const setTimer = settings.setTimer;
+  const lastTicked = useRef<string | null>(null);
   const onTick = useCallback(
-    (s: SetRow) => {
-      const r = attempt(() => setCompleted(s.id, !s.completed));
-      if (!r) return;
-      if (s.completed || pastEdit) return;
-      if (r.restSec) void startRest(r.restSec);
+    (s: SetRow): boolean => {
+      const r = attempt(() => {
+        // logging a set while its stopwatch runs keeps the time instead of leaving the watch running
+        if (!s.completed && setTimer?.setId === s.id) {
+          updateSet(s.id, { durationSec: elapsedSec(setTimer.startedAt) });
+          setSetting('setTimer', null);
+        }
+        return setCompleted(s.id, !s.completed);
+      });
+      if (!r) return false;
+      setAtId(s.workoutExerciseId);
+      if (!s.completed) {
+        haptics.thud();
+        lastTicked.current = s.id;
+        if (!pastEdit && r.restSec) void startRest(r.restSec);
+      } else if (lastTicked.current === s.id) {
+        // a slip taken back: its rest goes too
+        lastTicked.current = null;
+        if (!pastEdit) void stopRest();
+      }
+      return true;
     },
-    [pastEdit],
+    [pastEdit, setTimer],
   );
 
   const onEdit = useCallback((s: SetRow) => {
@@ -211,13 +212,18 @@ export function WorkoutScreen() {
     sheet.current?.present();
   }, []);
 
+  const onNumbers = useCallback(
+    (s: SetRow, numbers: SetNumbers) => done(() => updateSet(s.id, numbers)),
+    [],
+  );
+
   const onCycleType = useCallback(
     (s: SetRow) => attempt(() => updateSet(s.id, { setType: NEXT_TYPE[s.setType] })),
     [],
   );
   const onAddSet = useCallback((weId: string) => attempt(() => duplicateSet(weId)), []);
-  const onNote = useCallback(
-    (weId: string, note: string) => attempt(() => setExerciseNote(weId, note)),
+  const onMore = useCallback(
+    (weId: string, page?: 'note') => more.current?.present(weId, page),
     [],
   );
 
@@ -229,68 +235,66 @@ export function WorkoutScreen() {
     );
   };
 
-  const onAction = useCallback(
-    (item: WorkoutExerciseView, action: CardAction) => {
-      switch (action) {
-        case 'quick':
-          setQuickItem(item);
-          quickSheet.current?.present();
-          return;
-        case 'replace':
-          return router.push({
-            pathname: '/train/library',
-            params: { mode: 'replace', id: item.id },
-          });
-        case 'up':
-        case 'down':
-          return attempt(() => moveWorkoutExercise(item.id, action === 'up' ? -1 : 1));
-        case 'warmups':
-          if (!attempt(() => addWarmups(item.id, plates))) Alert.alert(strings.workout.warmupsNone);
-          return;
-        case 'remove':
-          if (!done(() => setWorkoutExerciseDeleted(item.id, true))) return;
-          setUndo(
-            undoState(strings.workout.exerciseRemoved(item.exercise.name), () =>
-              attempt(() => setWorkoutExerciseDeleted(item.id, false)),
-            ),
-          );
-      }
-    },
-    [plates],
-  );
+  function onAction(item: WorkoutExerciseView, action: ExerciseAction) {
+    switch (action) {
+      case 'replace':
+        return router.push({
+          pathname: '/train/library',
+          params: { mode: 'replace', id: item.id },
+        });
+      case 'up':
+      case 'down':
+        return attempt(() => moveWorkoutExercise(item.id, action === 'up' ? -1 : 1));
+      case 'warmups':
+        if (!attempt(() => addWarmups(item.id, plates))) Alert.alert(strings.workout.warmupsNone);
+        return;
+      case 'remove':
+        if (!done(() => setWorkoutExerciseDeleted(item.id, true))) return;
+        setUndo(
+          undoState(strings.workout.exerciseRemoved(item.exercise.name), () =>
+            attempt(() => setWorkoutExerciseDeleted(item.id, false)),
+          ),
+        );
+    }
+  }
+
+  const addExercise = () =>
+    workout && router.push({ pathname: '/train/library', params: { mode: 'add', id: workout.id } });
 
   function finish() {
     if (!workout) return;
-    Alert.alert(strings.workout.finishTitle, strings.workout.finishBody, [
-      { text: strings.common.cancel, style: 'cancel' },
-      {
-        text: strings.workout.finish,
-        onPress: () => {
-          const saved = attempt(() => finishWorkout(workout.id, settings.trainPlan.overrides));
-          if (saved === undefined) return;
-          void stopRest();
-          // nothing ticked: the workout was discarded, there is no summary to show
-          if (!saved) return router.back();
-          router.replace({ pathname: '/train/summary', params: { id: workout.id } });
-        },
-      },
-    ]);
+    const saved = attempt(() => finishWorkout(workout.id, settings.trainPlan.overrides));
+    if (saved === undefined) return;
+    void stopRest();
+    // nothing ticked: the workout was discarded, there is no summary to show
+    if (!saved) return router.back();
+    router.replace({ pathname: '/train/summary', params: { id: workout.id } });
   }
 
   function discard() {
     if (!workout) return;
+    if (!done(() => discardWorkout(workout.id))) return;
+    void stopRest();
+    router.back();
+  }
+
+  const confirmFinish = () => {
+    const open = exercises.flatMap((e) => e.sets).filter((s) => !s.completed).length;
+    Alert.alert(strings.workout.finishTitle, open ? strings.workout.leftOut(open) : undefined, [
+      { text: strings.common.cancel, style: 'cancel' },
+      { text: strings.workout.finish, onPress: finish },
+    ]);
+  };
+  const confirmDiscard = () =>
     Alert.alert(strings.workout.discardTitle, strings.workout.discardBody, [
       { text: strings.common.cancel, style: 'cancel' },
-      {
-        text: strings.workout.discard,
-        style: 'destructive',
-        onPress: () => {
-          if (!done(() => discardWorkout(workout.id))) return;
-          void stopRest();
-          router.back();
-        },
-      },
+      { text: strings.workout.discard, style: 'destructive', onPress: discard },
     ]);
+
+  function switchView(to: 'focus' | 'list') {
+    if (!done(() => setSetting('workoutView', to))) return;
+    // coming from the list: open on the next set to do, not on the exercise just finished
+    if (to === 'focus') setAtId((id) => nextSet(exercises, id)?.exerciseId ?? id);
   }
 
   if (runLoaded && !running && !editId) {
@@ -303,130 +307,165 @@ export function WorkoutScreen() {
     );
   }
 
+  // nothing until the setting and the workout are read, or the other view would flash by; an empty
+  // workout and a past one always use the list
+  const ready = settingsLoaded && loaded && !!workout;
+  const view = !ready ? null : pastEdit || !exercises.length ? 'list' : settings.workoutView;
+  const progress = pastEdit ? null : logged(exercises);
+  const resting = !pastEdit && !!settings.restTimer;
+  const restBar = pastEdit ? null : (
+    <RestBar
+      timer={settings.restTimer}
+      next={nextText(exercises, atId)}
+      style={view === 'list' && [styles.listRest, { marginBottom: insets.bottom + space.xs }]}
+    />
+  );
+  const undoBar = <UndoBar state={undo} onDone={clearUndo} overTabBar={false} />;
+
   return (
     <View style={[styles.fill, { backgroundColor: c.bg, paddingTop: insets.top + space.xs }]}>
-      <FlatList
-        data={exercises}
-        keyExtractor={(e) => e.id}
-        keyboardShouldPersistTaps="handled"
-        initialNumToRender={4}
-        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 120 }]}
-        renderItem={({ item, index }) => (
-          <ExerciseCard
-            item={item}
-            first={index === 0}
-            last={index === exercises.length - 1}
-            previous={previous.get(item.exerciseId) ?? NO_SETS}
-            canWarmUp={item.id === warmUpId && !item.sets.some((s) => s.setType === 'warmup')}
-            onTick={onTick}
-            onEdit={onEdit}
-            onCycleType={onCycleType}
-            onAddSet={onAddSet}
-            onAction={onAction}
-            onNote={onNote}
-            timer={settings.setTimer}
-          />
-        )}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <BackHeader
-              title={
-                pastEdit
-                  ? strings.workout.editTitle(dayLabel(workout.day, today))
-                  : strings.workout.title
-              }
+      {view && workout && !pastEdit ? (
+        <View style={styles.liveHeader}>
+          <PressableScale
+            accessibilityLabel={strings.a11y.back}
+            onPress={() => router.back()}
+            style={styles.back}
+          >
+            <CaretLeft size={24} weight="bold" color={c.ink} />
+          </PressableScale>
+          <SessionClock startedAt={workout.startedAt} />
+          <WorkoutTrack exercises={exercises} />
+          {exercises.length ? (
+            <ViewToggle
+              view={view}
+              onPress={() => switchView(view === 'focus' ? 'list' : 'focus')}
             />
-            {pastEdit ? (
-              <View style={styles.row}>
-                <Text variant="body" color="ink2" style={styles.flex}>
-                  {strings.workout.editNote}
-                </Text>
-                <Button
-                  label={strings.workout.save}
-                  tone="sessionTile"
-                  onTone="onSession"
-                  onPress={() => router.back()}
-                  style={styles.finish}
-                />
-              </View>
-            ) : (
-              <View style={styles.row}>
-                <View style={styles.flex}>
-                  <Text variant="label" color="ink2">
-                    {strings.workout.elapsed}
-                  </Text>
-                  {workout ? <SessionClock startedAt={workout.startedAt} /> : null}
-                </View>
-                <Button
-                  label={strings.workout.finish}
-                  tone="sessionTile"
-                  onTone="onSession"
-                  onPress={finish}
-                  style={styles.finish}
-                />
-              </View>
-            )}
-          </View>
-        }
-        ListEmptyComponent={
-          // `workout` too: while the running one is looked up, an empty id counts as loaded
-          loaded && workout ? (
-            <EmptyState
-              note={strings.workout.empty}
-              onPress={() =>
-                router.push({ pathname: '/train/library', params: { mode: 'add', id: workout.id } })
-              }
-            />
-          ) : undefined
-        }
-        ListFooterComponent={
-          workout ? (
-            <View style={styles.footer}>
-              <Button
-                label={strings.workout.addExercise}
-                tone="tile"
-                onTone="ink"
-                onPress={() =>
-                  router.push({
-                    pathname: '/train/library',
-                    params: { mode: 'add', id: workout.id },
-                  })
-                }
-              />
-              <Field
-                label={strings.workout.workoutNote}
-                value={notes ?? workout.notes ?? ''}
-                maxLength={500}
-                multiline
-                onChangeText={setNotes}
-                onEndEditing={() =>
-                  notes !== null && attempt(() => setWorkoutMeta(workout.id, { notes }))
-                }
-              />
-              {pastEdit ? null : (
-                <Button
-                  label={strings.workout.discard}
-                  tone="tile"
-                  onTone="alertText"
-                  onPress={discard}
+          ) : null}
+        </View>
+      ) : null}
+      {view === 'focus' && workout ? (
+        <FocusView
+          exercises={exercises}
+          viewId={atId}
+          onView={setAtId}
+          previous={previous}
+          onTick={onTick}
+          onEdit={onEdit}
+          onChange={onNumbers}
+          plates={plates}
+          onAddSet={onAddSet}
+          timer={settings.setTimer}
+          onFinish={finish}
+          onConfirmFinish={confirmFinish}
+          rest={restBar}
+          undoBar={undoBar}
+        />
+      ) : null}
+      {view === 'list' ? (
+        <>
+          <View style={styles.fill}>
+            <FlatList
+              data={exercises}
+              keyExtractor={(e) => e.id}
+              keyboardShouldPersistTaps="handled"
+              initialNumToRender={4}
+              contentContainerStyle={[
+                styles.list,
+                { paddingBottom: (resting ? 0 : insets.bottom) + space.lg },
+              ]}
+              renderItem={({ item }) => (
+                <ExerciseCard
+                  item={item}
+                  previous={previous.get(item.exerciseId) ?? NO_SETS}
+                  onTick={onTick}
+                  onEdit={onEdit}
+                  onCycleType={onCycleType}
+                  onAddSet={onAddSet}
+                  onMore={onMore}
+                  timer={settings.setTimer}
                 />
               )}
-            </View>
-          ) : undefined
-        }
-      />
-      {pastEdit ? null : <RestBar endsAt={settings.restTimer?.endsAt ?? null} />}
-      <Sheet ref={quickSheet} title={strings.quickLog.title}>
-        {quickItem ? (
-          <QuickLogForm
-            key={quickItem.id}
-            item={quickItem}
-            onDone={() => quickSheet.current?.dismiss()}
-          />
-        ) : (
-          <View />
-        )}
-      </Sheet>
+              ListHeaderComponent={
+                pastEdit ? (
+                  <View style={styles.header}>
+                    <BackHeader title={strings.workout.editTitle(dayLabel(workout.day, today))} />
+                    <View style={styles.row}>
+                      <Text variant="body" color="ink2" style={styles.fill}>
+                        {strings.workout.editNote}
+                      </Text>
+                      <Button
+                        label={strings.workout.save}
+                        tone="sessionTile"
+                        onTone="onSession"
+                        onPress={() => router.back()}
+                        style={styles.save}
+                      />
+                    </View>
+                  </View>
+                ) : undefined
+              }
+              ListEmptyComponent={
+                // `workout` too: while the running one is looked up, an empty id counts as loaded
+                loaded && workout ? (
+                  <EmptyState note={strings.workout.empty} onPress={addExercise} />
+                ) : undefined
+              }
+              ListFooterComponent={
+                workout ? (
+                  <View style={styles.footer}>
+                    {/* an empty workout offers it above, in words */}
+                    {exercises.length ? (
+                      <Button
+                        label={strings.workout.addExercise}
+                        tone="tile"
+                        onTone="ink"
+                        onPress={addExercise}
+                      />
+                    ) : null}
+                    {progress === 'all' ? (
+                      <HoldButton
+                        label={strings.workout.holdFinish}
+                        holdingLabel={strings.workout.holding}
+                        onHold={finish}
+                        onAccessiblePress={confirmFinish}
+                      />
+                    ) : null}
+                    {noting || workout.notes ? (
+                      <Field
+                        label={strings.workout.workoutNote}
+                        value={notes ?? workout.notes ?? ''}
+                        maxLength={500}
+                        multiline
+                        autoFocus={noting}
+                        onChangeText={(text) => {
+                          setNotes(text);
+                          // or clearing the text would close the field it is typed in
+                          setNoting(true);
+                          attempt(() => setWorkoutMeta(workout.id, { notes: text }));
+                        }}
+                      />
+                    ) : null}
+                    <HairlineList>
+                      {noting || workout.notes ? null : (
+                        <Row title={strings.workout.workoutNote} onPress={() => setNoting(true)} />
+                      )}
+                      {progress === 'some' ? (
+                        <Row title={strings.workout.finishEarly} onPress={confirmFinish} />
+                      ) : null}
+                      {pastEdit ? null : (
+                        <Row title={strings.workout.discard} onPress={confirmDiscard} />
+                      )}
+                    </HairlineList>
+                  </View>
+                ) : undefined
+              }
+            />
+            {undoBar}
+          </View>
+          {restBar}
+        </>
+      ) : null}
+      <ExerciseSheet ref={more} exercises={exercises} warmUpId={warmUpId} onAction={onAction} />
       <Sheet ref={sheet} title={strings.workout.setSheet(editingLabel)}>
         {editingSet && editingExercise ? (
           <SetSheet
@@ -445,8 +484,6 @@ export function WorkoutScreen() {
           <View />
         )}
       </Sheet>
-      {/* the rest bar sits where a tab bar would: clear it the same way */}
-      <UndoBar state={undo} onDone={clearUndo} overTabBar={!pastEdit && !!settings.restTimer} />
     </View>
   );
 }
@@ -457,8 +494,16 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: bento.side, gap: bento.gap },
   header: { gap: space.xs, marginBottom: space.xs },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
-  flex: { flex: 1 },
-  finish: { minWidth: 140 },
+  save: { minWidth: 140 },
+  icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  liveHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: bento.side,
+    paddingBottom: space.xs,
+  },
+  back: { width: 44, height: 48, justifyContent: 'center' },
+  listRest: { marginHorizontal: bento.side, marginTop: bento.gap },
   footer: { gap: space.md, marginTop: space.md },
-  sheet: { gap: space.sm },
 });

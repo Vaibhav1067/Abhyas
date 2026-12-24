@@ -56,6 +56,16 @@ export const HABIT_TONES = {
 } as const satisfies Record<string, readonly [keyof ColorTokens, keyof ColorTokens]>;
 export type HabitToneKey = keyof typeof HABIT_TONES;
 
+/** The full colour of each tone, for a small mark on a neutral tile. `onSticker` reads on them all. */
+export const HABIT_MARKS = {
+  habit: 'habit',
+  dsa: 'dsa',
+  session: 'session',
+  water: 'waterSurface',
+  protein: 'lava',
+  sticker: 'sticker',
+} as const satisfies Record<HabitToneKey, keyof ColorTokens>;
+
 /** The stored key, or a default for none or one this version doesn't know (an imported backup). */
 export const iconKey = (stored: string | null): HabitIconKey =>
   stored && stored in HABIT_ICONS ? (stored as HabitIconKey) : 'check';

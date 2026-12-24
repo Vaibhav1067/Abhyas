@@ -8,6 +8,7 @@ import { SetRow, type SetRowSet } from './SetRow';
 const base: SetRowSet = {
   setType: 'normal',
   weightKg: 62.5,
+  perSide: false,
   addedOrAssistKg: null,
   reps: 8,
   durationSec: null,
@@ -30,21 +31,29 @@ async function renderRow(set: Partial<SetRowSet> = {}, type = 'weight_reps') {
 }
 
 describe('SetRow', () => {
-  it('shows previous, weight and reps, and ticks', async () => {
+  it('reads as one line beside last time, and ticks', async () => {
     const h = await renderRow();
-    expect(screen.getByText('60 × 10')).toBeTruthy();
-    expect(screen.getByText('62.5')).toBeTruthy();
-    expect(screen.getByText('8')).toBeTruthy();
+    expect(screen.getByText('62.5 kg × 8')).toBeTruthy();
+    expect(screen.getByText('last 60 × 10')).toBeTruthy();
+    expect(screen.queryByText(/RPE/)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Log set 1, 62.5 kg, 8 reps'));
     expect(h.onTick).toHaveBeenCalledTimes(1);
   });
 
   it('opens the editor from the values and cycles the set type from the number', async () => {
     const h = await renderRow();
-    await fireEvent.press(screen.getByLabelText('Edit set 1, 62.5 kg, 8 reps'));
+    await fireEvent.press(screen.getByLabelText('Edit set 1, 62.5 kg, 8 reps, last 60 × 10'));
     expect(h.onEdit).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByLabelText(/^Set 1, Working$/));
     expect(h.onCycleType).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves out last time when it was the same or the set is done, and shows an RPE that is given', async () => {
+    await renderRow({ weightKg: 60, reps: 10, rpe: 8 });
+    expect(screen.queryByText(/^last/)).toBeNull();
+    expect(screen.getByText('RPE 8')).toBeTruthy();
+    await renderRow({ completed: true });
+    expect(screen.queryByText(/^last/)).toBeNull();
   });
 
   it('a done set reads as done; a record earns the sticker', async () => {
@@ -62,8 +71,10 @@ describe('SetRow', () => {
 
   it('bodyweight shows added or assisted kg; timed shows seconds', async () => {
     await renderRow({ weightKg: null, addedOrAssistKg: -20 }, 'bodyweight_reps');
-    expect(screen.getByText('−20')).toBeTruthy();
+    expect(screen.getByText('−20 kg × 8')).toBeTruthy();
     await renderRow({ weightKg: null, reps: null, durationSec: 45 }, 'duration');
-    expect(screen.getByText('45s')).toBeTruthy();
+    expect(screen.getByText('45 s')).toBeTruthy();
+    await renderRow({ weightKg: null, reps: null });
+    expect(screen.getByText('–')).toBeTruthy();
   });
 });

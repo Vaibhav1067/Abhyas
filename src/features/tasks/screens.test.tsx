@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { strings } from '@/strings';
 import { addDays, dayKey } from '@/utils/dates';
 
-import { TasksToday } from './components/TasksToday';
+import { ExamTile } from './components/CountdownTile';
 import * as repo from './repo';
 import { TaskScreen } from './TaskScreen';
 import { TasksScreen } from './TasksScreen';
@@ -79,29 +79,11 @@ function setup(tasks: repo.TaskRow[]) {
 
 beforeEach(() => jest.clearAllMocks());
 
-describe('TasksToday', () => {
-  it('counts down the exam and the next deadline, and ticks what is due', async () => {
-    setup([
-      task('OS paper', { categoryId: EXAM.id, category: EXAM, dueDay: addDays(today, 5) }),
-      task('Hackathon form', { isDeadline: true, dueDay: addDays(today, 3) }),
-      task('Late form', { isDeadline: true, dueDay: addDays(today, -2) }),
-      task('Buy milk', { dueDay: today }),
-    ]);
-    await render(<TasksToday />);
-    expect(screen.getByLabelText(/^Exam: OS paper, 5 days left/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Deadline: Hackathon form, 3 days left/)).toBeTruthy();
-    expect(screen.queryByLabelText(/^Deadline: Late form/)).toBeNull();
-    expect(screen.getByText(/2 days late/)).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText(s.tick('Buy milk')));
-    expect(repo.setTaskDone).toHaveBeenCalledWith('Buy milk', true);
-  });
-
-  it('is empty with a way to add', async () => {
-    setup([]);
-    await render(<TasksToday />);
-    await fireEvent.press(screen.getByLabelText(s.empty.today));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/plan/task', params: { day: today } });
-  });
+it('ExamTile counts down and opens the exam', async () => {
+  const exam = task('OS paper', { category: EXAM, dueDay: addDays(today, 5) });
+  await render(<ExamTile task={exam} now={Date.now()} />);
+  await fireEvent.press(screen.getByLabelText(/^Exam: OS paper, 5 days left/));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/plan/task', params: { id: 'OS paper' } });
 });
 
 describe('TasksScreen', () => {
@@ -123,6 +105,16 @@ describe('TasksScreen', () => {
 });
 
 describe('TaskScreen', () => {
+  it('starts a new task on the day it was asked for', async () => {
+    const day = addDays(today, 9);
+    jest.mocked(useLocalSearchParams).mockReturnValueOnce({ day });
+    setup([]);
+    await render(<TaskScreen />);
+    await fireEvent.changeText(screen.getByLabelText(s.name), 'Lab file');
+    await fireEvent.press(screen.getAllByLabelText(s.save)[0]);
+    expect(repo.saveTask).toHaveBeenCalledWith(expect.objectContaining({ dueDay: day }), undefined);
+  });
+
   it('saves a new task, with a step typed but not added', async () => {
     setup([]);
     await render(<TaskScreen />);

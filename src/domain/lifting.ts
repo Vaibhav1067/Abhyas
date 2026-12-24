@@ -123,6 +123,31 @@ export function previousFor<T extends SetLike>(
   return same[indexInKind] ?? null;
 }
 
+const sameLoad = (a: SetLike, b: SetLike) =>
+  a.weightKg === b.weightKg && a.addedOrAssistKg === b.addedOrAssistKg && a.perSide === b.perSide;
+
+/**
+ * The last session's working sets, with the ones it left out put back. A light day stops after
+ * 60 / 70 of 60 / 70 / 80: the 80 comes from the session before, as long as the sets both have
+ * carry the same weights (otherwise the older one is out of date). `sessions`: newest first.
+ */
+export function restoreSets<T extends SetLike>(
+  sessions: readonly (readonly T[])[],
+  target: number,
+) {
+  const working = (s: readonly T[]) => s.filter((x) => x.completed && x.setType !== 'warmup');
+  let best = working(sessions[0] ?? []);
+  if (!best.length) return best;
+  for (const older of sessions.slice(1)) {
+    if (best.length >= target) break;
+    const prev = working(older);
+    const shared = Math.min(prev.length, best.length);
+    if (!shared || !best.slice(0, shared).every((s, i) => sameLoad(s, prev[i]))) break;
+    best = [...best, ...prev.slice(best.length)];
+  }
+  return best;
+}
+
 /** Pre-filled working sets for a new session: last time's sets (the last one repeats), plus overload. */
 export function prefillSets(
   last: readonly SetLike[],

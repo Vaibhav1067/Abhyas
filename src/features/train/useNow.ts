@@ -26,6 +26,10 @@ export function useNow(everyMs = 1000, on = true): number {
   return now;
 }
 
+/** Whole seconds on a set stopwatch. A forgotten one stops at a day, the most a set can hold. */
+export const elapsedSec = (startedAt: number) =>
+  Math.min(86400, Math.max(0, Math.round((Date.now() - startedAt) / 1000)));
+
 /** "4:05" / "1:02:09". */
 export function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));

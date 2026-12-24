@@ -3,19 +3,21 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { weightStep } from '@/domain/exercises';
-import { BAR_KG, plateLoad, type SetType } from '@/domain/lifting';
-import { attempt } from '@/features/fuel/attempt';
+import { BAR_KG, type SetType } from '@/domain/lifting';
+import { attempt, done } from '@/features/fuel/attempt';
 import { setSetting, useSettings } from '@/features/settings/repo';
 import { strings } from '@/strings';
 import { space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Chip, ChipRow, Toggle } from '@/ui/Choice';
 import { Field } from '@/ui/Field';
+import { Ruler } from '@/ui/Ruler';
 import { Stepper } from '@/ui/Stepper';
 import { Text } from '@/ui/Text';
 
 import { type ExerciseRow, type SetRow, updateSet } from '../repo';
-import { kg, useNow } from '../useNow';
+import { elapsedSec, kg, useNow } from '../useNow';
+import { BarLoad } from './BarLoad';
 
 const SET_TYPES: SetType[] = ['warmup', 'normal', 'drop', 'failure'];
 const RPES = [6, 7, 8, 9, 10] as const;
@@ -30,48 +32,6 @@ type Props = {
 };
 
 const fmt = (n: number) => kg(n);
-
-/** Plates per side for the barbell total, or the nearest weights that can be loaded. */
-function Plates({
-  total,
-  plates,
-  onUse,
-}: {
-  total: number;
-  plates: Props['plates'];
-  onUse: (kg: number) => void;
-}) {
-  const r = plateLoad(total, plates);
-  if (r.ok) {
-    return (
-      <Text variant="body" tabular>
-        {r.perSide.length ? r.perSide.map(fmt).join(' · ') : strings.workout.platesBar}
-      </Text>
-    );
-  }
-  return (
-    <View style={styles.gap}>
-      <Text variant="caption" color="ink2">
-        {strings.workout.platesImpossible(r.below ? fmt(r.below) : '', r.above ? fmt(r.above) : '')}
-      </Text>
-      <ChipRow>
-        {[r.below, r.above].flatMap((w) =>
-          w !== null
-            ? [
-                <Chip
-                  key={w}
-                  role="button"
-                  label={strings.workout.use(fmt(w))}
-                  selected={false}
-                  onPress={() => onUse(w)}
-                />,
-              ]
-            : [],
-        )}
-      </ChipRow>
-    </View>
-  );
-}
 
 /**
  * Seconds counted from a stored start instant (settings `setTimer`), so a killed app picks the
@@ -94,7 +54,7 @@ function Stopwatch({ setId, onStop }: { setId: string; onStop: (sec: number) => 
       onPress={() => {
         if (start === null)
           return attempt(() => setSetting('setTimer', { setId, startedAt: Date.now() }));
-        onStop(Math.round((Date.now() - start) / 1000));
+        onStop(elapsedSec(start));
         attempt(() => setSetting('setTimer', null));
       }}
     />
@@ -105,6 +65,7 @@ function Stopwatch({ setId, onStop }: { setId: string; onStop: (sec: number) => 
 export function SetSheet({ set, exercise, plates, onDuplicate, onRemove, onDone }: Props) {
   const save = (patch: Parameters<typeof updateSet>[1]) => attempt(() => updateSet(set.id, patch));
   const step = weightStep(exercise);
+  const timing = useSettings().settings.setTimer?.setId === set.id;
   const type = exercise.type;
   const [typed, setTyped] = useState(set.weightKg == null ? '' : String(set.weightKg));
   // a stepper or plate tap changes the weight: show it in the field too (state adjusted in render)
@@ -115,6 +76,10 @@ export function SetSheet({ set, exercise, plates, onDuplicate, onRemove, onDone 
       setTyped(set.weightKg == null ? '' : String(set.weightKg));
     }
   }
+  // while the ruler is dragged, its number shows everywhere; the saved one takes over when it moves
+  const [drag, setDrag] = useState<{ was: number | null; now: number } | null>(null);
+  if (drag && drag.was !== set.weightKg) setDrag(null);
+  const weight = drag?.now ?? set.weightKg ?? 0;
   const w = strings.workout;
 
   return (
@@ -134,7 +99,7 @@ export function SetSheet({ set, exercise, plates, onDuplicate, onRemove, onDone 
       {type === 'weight_reps' ? (
         <>
           <Stepper
-            value={set.weightKg ?? 0}
+            value={weight}
             onChange={(v) => save({ weightKg: v })}
             step={step}
             min={0}
@@ -142,6 +107,18 @@ export function SetSheet({ set, exercise, plates, onDuplicate, onRemove, onDone 
             unit={strings.units.kg}
             format={fmt}
             accessibilityLabel={w.weight}
+          />
+          <Ruler
+            value={set.weightKg ?? 0}
+            step={step}
+            min={0}
+            max={1000}
+            onPreview={(now) => setDrag({ was: set.weightKg, now })}
+            onChange={(v) => {
+              const saved = done(() => updateSet(set.id, { weightKg: v }));
+              if (!saved) setDrag(null);
+              return saved;
+            }}
           />
           <Field
             label={w.weight}
@@ -155,16 +132,12 @@ export function SetSheet({ set, exercise, plates, onDuplicate, onRemove, onDone 
               if (t.trim() && Number.isFinite(n) && n >= 0 && n <= 1000) save({ weightKg: n });
             }}
           />
-          {exercise.equipment === 'barbell' && (set.weightKg ?? 0) >= BAR_KG ? (
+          {exercise.equipment === 'barbell' && weight >= BAR_KG ? (
             <View style={styles.gap}>
               <Text variant="label" color="ink2">
                 {w.plates}
               </Text>
-              <Plates
-                total={set.weightKg ?? 0}
-                plates={plates}
-                onUse={(v) => save({ weightKg: v })}
-              />
+              <BarLoad total={weight} plates={plates} onUse={(v) => save({ weightKg: v })} />
             </View>
           ) : null}
           <View style={styles.toggle}>
@@ -205,7 +178,11 @@ export function SetSheet({ set, exercise, plates, onDuplicate, onRemove, onDone 
         <>
           <Stepper
             value={set.durationSec ?? 0}
-            onChange={(v) => save({ durationSec: v })}
+            onChange={(v) => {
+              save({ durationSec: v });
+              // a time set by hand wins: a watch left running would overwrite it on the tick
+              if (timing) attempt(() => setSetting('setTimer', null));
+            }}
             step={5}
             min={0}
             max={86400}

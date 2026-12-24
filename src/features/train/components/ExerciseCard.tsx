@@ -1,43 +1,26 @@
-import {
-  ArrowDown,
-  ArrowsClockwise,
-  ArrowUp,
-  Fire,
-  Lightning,
-  Plus,
-  Trash,
-  type Icon,
-} from 'phosphor-react-native';
-import { memo, useState } from 'react';
+import { DotsThree, Plus } from 'phosphor-react-native';
+import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { formatSet, previousFor, type SetType } from '@/domain/lifting';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { bento, space } from '@/theme/tokens';
-import { Field } from '@/ui/Field';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 import type { SetRow as SetRowData, WorkoutExerciseView } from '../repo';
-import { SetHeader, SetRow } from './SetRow';
-
-export type CardAction = 'replace' | 'up' | 'down' | 'remove' | 'warmups' | 'quick';
+import { SetRow } from './SetRow';
 
 type Props = {
   item: WorkoutExerciseView;
   previous: SetRowData[];
-  /** shown on the first barbell lift: add the warm-up ramp */
-  canWarmUp: boolean;
-  /** ends of the list: nothing to move past */
-  first: boolean;
-  last: boolean;
   onTick: (set: SetRowData) => void;
   onEdit: (set: SetRowData) => void;
   onCycleType: (set: SetRowData) => void;
   onAddSet: (weId: string) => void;
-  onAction: (item: WorkoutExerciseView, action: CardAction) => void;
-  onNote: (weId: string, note: string) => void;
+  /** opens its sheet, on the note when that was tapped */
+  onMore: (weId: string, page?: 'note') => void;
   /** the running set stopwatch, if any */
   timer: { setId: string; startedAt: number } | null;
 };
@@ -61,42 +44,25 @@ const sameCard = (a: Props, b: Props) =>
     (k) => a[k] === b[k] || (k === 'item' && JSON.stringify(a.item) === JSON.stringify(b.item)),
   );
 
-/** One exercise of the live workout: its sets, add set, note and a row of small actions. */
+/** One exercise of the live workout: its name, its sets, add set. The rest is behind "more". */
 export const ExerciseCard = memo(function ExerciseCard({
   item,
   previous,
-  canWarmUp,
-  first,
-  last,
   onTick,
   onEdit,
   onCycleType,
   onAddSet,
-  onAction,
-  onNote,
+  onMore,
   timer,
 }: Props) {
   const { c } = useTheme();
-  const [note, setNote] = useState(item.note ?? '');
   const type = item.exercise.type;
   const labels = setLabels(item.sets);
-  const timed = type === 'duration' || type === 'distance_duration';
   const kindIndex = (i: number) => {
     const warm = item.sets[i].setType === 'warmup';
     return item.sets.slice(0, i).filter((s) => (s.setType === 'warmup') === warm).length;
   };
   const w = strings.workout;
-  const actions: [CardAction, Icon, string][] = [
-    ...(canWarmUp ? [['warmups', Fire, w.warmups] as [CardAction, Icon, string]] : []),
-    ...(item.exercise.type === 'weight_reps' || item.exercise.type === 'bodyweight_reps'
-      ? [['quick', Lightning, w.quick] as [CardAction, Icon, string]]
-      : []),
-    ['replace', ArrowsClockwise, w.replace],
-    ['up', ArrowUp, w.moveUp],
-    ['down', ArrowDown, w.moveDown],
-    ['remove', Trash, w.remove],
-  ];
-
   return (
     <View style={[styles.card, { backgroundColor: c.tile }]}>
       <View style={styles.head}>
@@ -115,23 +81,26 @@ export const ExerciseCard = memo(function ExerciseCard({
             </Text>
           ) : null}
         </View>
-        {actions.map(([key, Glyph, label]) => (
-          <PressableScale
-            key={key}
-            haptic
-            disabled={(key === 'up' && first) || (key === 'down' && last)}
-            accessibilityLabel={`${label}, ${item.exercise.name}`}
-            onPress={() => onAction(item, key)}
-            style={[
-              styles.icon,
-              ((key === 'up' && first) || (key === 'down' && last)) && styles.off,
-            ]}
-          >
-            <Glyph size={20} weight="bold" color={key === 'warmups' ? c.alert : c.ink2} />
-          </PressableScale>
-        ))}
+        <PressableScale
+          haptic
+          accessibilityLabel={w.moreFor(item.exercise.name)}
+          onPress={() => onMore(item.id)}
+          style={styles.more}
+        >
+          <DotsThree size={26} weight="bold" color={c.ink2} />
+        </PressableScale>
       </View>
-      <SetHeader timed={timed} />
+      {item.note ? (
+        <PressableScale
+          accessibilityLabel={`${w.note}, ${item.note}`}
+          onPress={() => onMore(item.id, 'note')}
+          style={styles.note}
+        >
+          <Text variant="caption" color="ink2">
+            {item.note}
+          </Text>
+        </PressableScale>
+      ) : null}
       {item.sets.map((s, i) => {
         const prev = previousFor(previous, s.setType, kindIndex(i));
         return (
@@ -152,21 +121,11 @@ export const ExerciseCard = memo(function ExerciseCard({
         haptic
         accessibilityLabel={`${w.addSet}, ${item.exercise.name}`}
         onPress={() => onAddSet(item.id)}
-        style={[styles.add, { backgroundColor: c.tileHi }]}
+        style={styles.add}
       >
-        <Plus size={18} weight="bold" color={c.ink} />
-        <Text variant="verb">{w.addSet}</Text>
+        <Plus size={16} weight="bold" color={c.ink2} />
+        <Text color="ink2">{w.addSet}</Text>
       </PressableScale>
-      <Field
-        label={w.note}
-        accessibilityLabel={`${w.note}, ${item.exercise.name}`}
-        boxTone="bg"
-        placeholder={w.notePlaceholder}
-        value={note}
-        maxLength={200}
-        onChangeText={setNote}
-        onEndEditing={() => note !== (item.note ?? '') && onNote(item.id, note)}
-      />
     </View>
   );
 }, sameCard);
@@ -175,17 +134,16 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: bento.radius,
     borderCurve: 'continuous',
-    padding: bento.pad,
-    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    gap: space.xxs,
   },
-  // the actions wrap under the name: six 44 dp targets beside it left a long name a few letters
-  head: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' },
-  name: { width: '100%', gap: 2 },
-  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  off: { opacity: 0.25 },
+  head: { flexDirection: 'row', alignItems: 'flex-start' },
+  name: { flex: 1, gap: 2, paddingTop: space.xs },
+  more: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
+  note: { minHeight: 44, justifyContent: 'center' },
   add: {
-    minHeight: 44,
-    borderRadius: 12,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

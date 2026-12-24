@@ -39,8 +39,11 @@ export type ColorTokens = {
   onTile2: string;
   /** text on the dark tile */
   onInkTile: string;
-  /** the big streak number */
+  /** the big streak number, and the body of the fire beside it */
   streak: string;
+  fire: string;
+  /** dots of the matrix on the dark tile that are not lit */
+  unlit: string;
   /** text on the session tile */
   onSession: string;
   onSession2: string;
@@ -55,6 +58,12 @@ export type ColorTokens = {
   /** text sitting in a liquid */
   onLava: string;
   onWater: string;
+  /** the protein scoop, and three close tones of the whey it pours */
+  scoop: string;
+  scoopShade: string;
+  powderLight: string;
+  powder: string;
+  powderShade: string;
 
   /** module tones for small marks (lit dots, quick-add tiles) */
   dsa: string;
@@ -67,6 +76,11 @@ export type ColorTokens = {
   cutout: string;
   onCutout: string;
 
+  /** the printed workout receipt */
+  receipt: string;
+  onReceipt: string;
+  onReceipt2: string;
+
   /** call-to-action circle (→) */
   cta: string;
   onCta: string;
@@ -76,10 +90,36 @@ export type ColorTokens = {
   onBar: string;
   onBar2: string;
 
-  /** summit map */
+  /** the climb: its tile, thin outlines, and the paper it is built from */
   map: string;
   contour: string;
   trail: string;
+  /** sheets still to climb (climbed ones are `dsa`), and both in the shade */
+  rock: string;
+  rockShade: string;
+  mossShade: string;
+  tree: string;
+  tent: string;
+
+  /** the calendar: its wire, and a page curling up (the light on it, then the shade, then its edge) */
+  wire: string;
+  wireShine: string;
+  roll: string;
+  rollLight: string;
+  rollShade: string;
+  rollDark: string;
+  rollEdge: string;
+
+  /** the sky of dots over Today: high sun, low sun, its glow on the horizon, then each hour's dots */
+  skySun: string;
+  skyLow: string;
+  skyDusk: string;
+  skyDay: string;
+  skyNight: string;
+  skyMoon: string;
+  skyStar: string;
+  skyCloud: string;
+  skyRain: string;
 
   /** dim layer behind sheets */
   scrim: string;
@@ -109,6 +149,8 @@ export const paper: ColorTokens = {
   onTile2: '#45413A',
   onInkTile: '#F3F0E8',
   streak: '#FFE14D',
+  fire: '#FF5A1F',
+  unlit: '#2A2A2A',
   onSession: '#111111',
   onSession2: '#2E2A40',
 
@@ -118,6 +160,11 @@ export const paper: ColorTokens = {
   waterSheen: '#3BA8FF',
   onLava: '#111111',
   onWater: '#111111',
+  scoop: '#2B2B2B',
+  scoopShade: '#111111',
+  powderLight: '#FFF6E2',
+  powder: '#F3DDB0',
+  powderShade: '#D2A868',
 
   dsa: '#C8F169',
   session: '#B9A7FF',
@@ -127,6 +174,10 @@ export const paper: ColorTokens = {
   onSticker: '#111111',
   cutout: '#111111',
   onCutout: '#FFE14D',
+
+  receipt: '#FFFFFF',
+  onReceipt: '#111111',
+  onReceipt2: '#45413A',
 
   cta: '#111111',
   onCta: '#F3F0E8',
@@ -138,6 +189,29 @@ export const paper: ColorTokens = {
   map: '#ECE6D6',
   contour: '#C4B594',
   trail: '#111111',
+  rock: '#FFFFFF',
+  rockShade: '#C9BC9B',
+  mossShade: '#87A437',
+  tree: '#7E9A33',
+  tent: '#FFB4C8',
+
+  wire: '#111111',
+  wireShine: '#8F8B82',
+  roll: '#F7F4EC',
+  rollLight: '#FFFFFF',
+  rollShade: '#DDD6C5',
+  rollDark: '#B8AD93',
+  rollEdge: '#9A8F76',
+
+  skySun: '#FFE14D',
+  skyLow: '#FF5A1F',
+  skyDusk: '#FFB4C8',
+  skyDay: '#DDD6C5',
+  skyNight: '#B9A7FF',
+  skyMoon: '#FFE14D',
+  skyStar: '#FFFFFF',
+  skyCloud: '#FFFFFF',
+  skyRain: '#3BA8FF',
 
   scrim: 'rgba(17,17,17,0.35)',
 };
@@ -164,6 +238,8 @@ export const night: ColorTokens = {
   onTile2: '#8A8A8A',
   onInkTile: '#EDEDED',
   streak: '#FF2D2D',
+  fire: '#FF2D2D',
+  unlit: '#2A2A2A',
   onSession: '#0A0A0A',
   onSession2: '#4D4D4D',
 
@@ -174,6 +250,11 @@ export const night: ColorTokens = {
   waterSheen: '#3A6585',
   onLava: '#0A0A0A',
   onWater: '#EDEDED',
+  scoop: '#8A8A8A',
+  scoopShade: '#4D4D4D',
+  powderLight: '#FBF3E2',
+  powder: '#E6D5B0',
+  powderShade: '#A58A5E',
 
   dsa: '#EDEDED',
   session: '#EDEDED',
@@ -183,6 +264,10 @@ export const night: ColorTokens = {
   onSticker: '#111111',
   cutout: '#FF2D2D',
   onCutout: '#0A0A0A',
+
+  receipt: '#EDEDED',
+  onReceipt: '#0A0A0A',
+  onReceipt2: '#4D4D4D',
 
   cta: '#FF2D2D',
   onCta: '#0A0A0A',
@@ -194,6 +279,29 @@ export const night: ColorTokens = {
   map: '#0F0F0F',
   contour: '#262626',
   trail: '#EDEDED',
+  rock: '#1F1F1F',
+  rockShade: '#0C0C0C',
+  mossShade: '#7A7A7A',
+  tree: '#6A6A6A',
+  tent: '#8A8A8A',
+
+  wire: '#8A8A8A',
+  wireShine: '#EDEDED',
+  roll: '#2E2E2E',
+  rollLight: '#484848',
+  rollShade: '#1E1E1E',
+  rollDark: '#0C0C0C',
+  rollEdge: '#6A6A6A',
+
+  skySun: '#EDEDED',
+  skyLow: '#FF2D2D',
+  skyDusk: '#FF3B1F',
+  skyDay: '#2A2A2A',
+  skyNight: '#2A2A2A',
+  skyMoon: '#EDEDED',
+  skyStar: '#EDEDED',
+  skyCloud: '#8A8A8A',
+  skyRain: '#6FC3FF',
 
   scrim: 'rgba(0,0,0,0.6)',
 };
@@ -260,6 +368,8 @@ export const motion = {
   liquid: { damping: 16, stiffness: 50, mass: 1 },
   /** the climber walks up the trail */
   climb: { damping: 18, stiffness: 40, mass: 1 },
+  /** the ruler comes to rest without bouncing: a bounce would tick back and forth over a mark */
+  dial: { damping: 26, stiffness: 170, mass: 1, overshootClamping: true },
   pressScale: 0.97,
   /** idle "breathe" of the one tile that needs action next */
   breatheMs: 2600,

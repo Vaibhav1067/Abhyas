@@ -25,16 +25,21 @@ jest.mock('@gorhom/bottom-sheet', () => ({ BottomSheetTextInput: () => null }));
 jest.mock('@/ui/Sheet', () => ({ Sheet: () => null }));
 jest.mock('@/ui/LavaFill', () => ({ LavaFill: () => null }));
 jest.mock('@/ui/SummitMap', () => ({ SummitMap: () => null }));
+jest.mock('./components/RitualMarbles', () => ({ RitualMarbles: () => null }));
+jest.mock('./components/DotFire', () => ({ DotFire: () => null }));
+jest.mock('./components/DotSky', () => ({ DotSky: () => null, useSkyPull: () => ({}) }));
+jest.mock('react-native-gesture-handler', () => ({
+  GestureDetector: ({ children }: { children: React.ReactNode }) => children,
+}));
 jest.mock('@/features/insights/useDayScore', () => ({ useDayScore: () => ({ score: null }) }));
 jest.mock('@/features/focus/components/FocusTile', () => ({ FocusTile: () => null }));
 jest.mock('@/features/settings/repo', () => ({
   useSettings: jest.fn(),
-  useProfile: () => ({ profile: { name: 'Vaibhav' }, loaded: true }),
   setSetting: jest.fn(),
 }));
 jest.mock('@/features/fuel/repo', () => ({
   useDayEntries: jest.fn(() => ({ entries: [], loaded: true })),
-  useDayWater: () => 0,
+  useDayWater: () => ({ ml: 0, loaded: true, fresh: true }),
   useGoalsOn: () => ({
     goalsOn: () => ({ proteinGoalG: 120, waterGoalMl: 3000 }),
     loaded: true,
@@ -79,19 +84,21 @@ beforeEach(() => {
 
 it('a brand-new user sees a useful board', async () => {
   await render(<TodayScreen />);
-  expect(screen.getByText('120 g of protein to go. One problem.')).toBeTruthy();
-  expect(screen.getByText(/Vaibhav/)).toBeTruthy();
-  expect(screen.getByText(t.day(1))).toBeTruthy();
-  expect(screen.getByLabelText(strings.habits.empty)).toBeTruthy();
-  expect(screen.getByLabelText(strings.tasks.empty.upcoming)).toBeTruthy();
+  expect(screen.getByLabelText('120 g of protein to go.')).toBeTruthy();
+  // nothing ahead: no tile that says so
+  expect(screen.queryByText(t.ahead)).toBeNull();
+  await fireEvent.press(screen.getByLabelText(strings.habits.add));
+  expect(router.push).toHaveBeenCalledWith('/plan/habit-form');
   await fireEvent.press(screen.getByLabelText(new RegExp(strings.train.noSplit)));
   expect(router.push).toHaveBeenCalledWith('/settings/split');
   await fireEvent.press(screen.getByLabelText(t.insights));
   expect(router.push).toHaveBeenCalledWith('/insights');
 });
 
-it('Mochi sits at the foot of the board, keeps up with the clock, and can be switched off', async () => {
+it('Mochi sits at the foot of a board without the water tile, and can be switched off', async () => {
   const { mochi, mochiLabel } = strings.widgets;
+  const todayLayout = { order: [], hidden: ['water'] };
+  withSettings({ todayLayout });
   jest.useFakeTimers({ now: new Date(2026, 11, 22, 11, 59, 45) });
   const view = await render(<TodayScreen />);
   expect(screen.getByLabelText(mochiLabel(mochi.sleepy))).toBeTruthy();
@@ -99,7 +106,7 @@ it('Mochi sits at the foot of the board, keeps up with the clock, and can be swi
   expect(screen.getByLabelText(mochiLabel(mochi.hello))).toBeTruthy();
   await view.unmount();
 
-  withSettings({ mochiOnToday: false });
+  withSettings({ todayLayout, mochiOnToday: false });
   await render(<TodayScreen />);
   expect(screen.queryByLabelText(/^Mochi/)).toBeNull();
   jest.useRealTimers();
@@ -109,8 +116,8 @@ it('modules that are off take their tiles, rows and streaks with them', async ()
   const modules = { gym: false, protein: false, dsa: true, habits: false, deadlines: false };
   withSettings({ modules });
   await render(<TodayScreen />);
-  expect(screen.getByText('One problem.')).toBeTruthy();
-  expect(screen.getByText('DSA 0')).toBeTruthy();
+  expect(screen.getByLabelText('One problem.')).toBeTruthy();
+  expect(screen.queryByText(/DSA 0/)).toBeNull();
   for (const gone of [t.protein, t.water, t.habits, t.ahead])
     expect(screen.queryByText(gone)).toBeNull();
   expect(train.ensureDayTemplates).not.toHaveBeenCalled();
@@ -132,7 +139,7 @@ it('only the rituals tile on, and nothing due: says so instead of "everything is
   expect(screen.getByText(strings.habits.noneDue)).toBeTruthy();
 });
 
-it('begins the planned session, and resumes a running one without starting another', async () => {
+it('previews the planned session, and resumes a running one without starting another', async () => {
   const day = { id: 'push', name: 'Push', kind: 'train', weekday: null, sortOrder: 0, items: [] };
   jest.mocked(train.useActivePlan).mockReturnValue({
     program: { mode: 'rotation', startedDay: null, deloadEveryWeeks: null },
@@ -141,9 +148,12 @@ it('begins the planned session, and resumes a running one without starting anoth
     loaded: true,
   } as unknown as ReturnType<typeof train.useActivePlan>);
   const view = await render(<TodayScreen />);
-  expect(screen.getByText(/^Push day\./)).toBeTruthy();
+  expect(screen.getByLabelText('Push day.')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText(new RegExp(t.beginSession)));
-  expect(train.startWorkout).toHaveBeenCalledWith('push', expect.anything());
+  expect(router.navigate).toHaveBeenCalledWith({
+    pathname: '/train/start',
+    params: { dayId: 'push' },
+  });
   await view.unmount();
 
   jest.mocked(train.useActiveWorkout).mockReturnValue({
@@ -152,11 +162,11 @@ it('begins the planned session, and resumes a running one without starting anoth
   } as unknown as ReturnType<typeof train.useActiveWorkout>);
   await render(<TodayScreen />);
   await fireEvent.press(screen.getByLabelText(new RegExp(t.resume)));
-  expect(train.startWorkout).toHaveBeenCalledTimes(1);
+  expect(train.startWorkout).not.toHaveBeenCalled();
   expect(router.push).toHaveBeenLastCalledWith('/train/workout');
 });
 
-it('ticks a habit, and keeps finished ones behind "1 done"', async () => {
+it('lists the habits still to do; a tick is one tap and can be taken back', async () => {
   const habit = (id: string, done: boolean) => ({
     id,
     name: id,
@@ -178,9 +188,11 @@ it('ticks a habit, and keeps finished ones behind "1 done"', async () => {
   expect(screen.getByText(t.rituals(1, 2))).toBeTruthy();
   await fireEvent.press(screen.getByLabelText(strings.habits.tick('Read')));
   expect(habitsRepo.stepHabit).toHaveBeenCalledWith('Read', dayKey(), 1, 1);
-  expect(screen.queryByLabelText(strings.habits.tick('Walk'))).toBeNull();
-  await fireEvent.press(screen.getByLabelText(`${t.habitsDone(1)}, ${t.show}`));
-  expect(screen.getByLabelText(strings.habits.tick('Walk'))).toBeTruthy();
+  expect(screen.queryByText('Walk')).toBeNull();
+  await fireEvent.press(screen.getByLabelText(strings.fuel.undo));
+  expect(habitsRepo.stepHabit).toHaveBeenLastCalledWith('Read', dayKey(), -1, 1);
+  await fireEvent.press(screen.getByLabelText('Read'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/plan/habit', params: { id: 'Read' } });
   expect(fuel.logQuickFood).not.toHaveBeenCalled();
 });
 
@@ -212,4 +224,15 @@ it('crossing the protein goal slaps the sticker on once', async () => {
   expect(sticker()).toBeTruthy();
   expect(success).toHaveBeenCalledTimes(1);
   jest.useRealTimers();
+});
+
+it('nothing left to tick: the list goes, the marbles stay', async () => {
+  const done = { type: 'yes_no', schedule: { kind: 'daily' }, archived: false, createdAt: 0 };
+  jest.mocked(habitsRepo.useHabits).mockReturnValue({
+    habits: [{ id: 'a', name: 'Walk', ...done, values: new Map([[dayKey(), 1]]) }],
+    loaded: true,
+  } as unknown as ReturnType<typeof habitsRepo.useHabits>);
+  await render(<TodayScreen />);
+  expect(screen.getByText(t.rituals(1, 1))).toBeTruthy();
+  expect(screen.queryByText(t.habits)).toBeNull();
 });

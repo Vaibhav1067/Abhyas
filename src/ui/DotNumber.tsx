@@ -13,6 +13,16 @@ import { type ColorTokens, DOT_MIN_SIZE, font, maxFontScale, motion } from '@/th
 
 import { useSpoken } from './spoken';
 
+// scaled here, not by the system: from Android 14 large text grows less than the font scale says,
+// and the roll distance has to match the drawn digits exactly
+const scaled = (size: number) =>
+  Math.max(size, DOT_MIN_SIZE) * Math.min(PixelRatio.getFontScale(), maxFontScale);
+
+/** The width `text` takes up: keeps a number's room while its digits come and go. */
+export const dotWidth = (text: string, size: number) =>
+  // a digit or sign is 0.6 em wide, a point 0.24
+  [...text].reduce((em, ch) => em + (ch === '.' || ch === ':' ? 0.24 : 0.6), 0) * scaled(size);
+
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 type Props = {
@@ -26,9 +36,7 @@ type Props = {
 /** Doto dot-matrix numerals; each digit rolls like an odometer on a spring when the value changes. */
 export function DotNumber({ value, size = 40, color = 'ink', accessibilityLabel }: Props) {
   const { c } = useTheme();
-  // scaled here, not by the system: from Android 14 large text grows less than the font scale says,
-  // and the roll distance has to match the drawn digits exactly
-  const fontSize = Math.max(size, DOT_MIN_SIZE) * Math.min(PixelRatio.getFontScale(), maxFontScale);
+  const fontSize = scaled(size);
   const lineHeight = PixelRatio.roundToNearestPixel(fontSize * 1.08);
   const style = {
     fontFamily: font.dot,

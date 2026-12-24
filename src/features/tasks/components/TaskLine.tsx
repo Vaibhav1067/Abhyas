@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { countdown } from '@/domain/tasks';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
-import { space } from '@/theme/tokens';
+import { bento, space } from '@/theme/tokens';
 import { Row } from '@/ui/HairlineList';
 import { PressableScale } from '@/ui/PressableScale';
 
@@ -45,11 +45,15 @@ export function ToneDot({ tone }: { tone: ReturnType<typeof toneOf> }) {
   return tone ? <View style={[styles.dot, { backgroundColor: c[tone] }]} /> : null;
 }
 
-/** One task: tick on the left, tap to edit, swipe left to delete (when `onDelete` is given). */
+/**
+ * One task: tick on the left, tap to edit, swipe right to finish, swipe left to delete (when
+ * `onDelete` is given). For lists inside the usual side padding.
+ */
 export function TaskLine({
   task,
   now,
   showDay,
+  countdown: counts,
   onTick,
   onDelete,
 }: {
@@ -57,6 +61,8 @@ export function TaskLine({
   now: number;
   /** false when a heading already says the day */
   showDay?: boolean;
+  /** by default only a deadline says how long is left */
+  countdown?: boolean;
   onTick: (task: TaskRow) => void;
   onDelete?: (task: TaskRow) => void;
 }) {
@@ -64,32 +70,38 @@ export function TaskLine({
   const late = !finished && countdown(task, now)?.state === 'overdue';
   return (
     <View style={styles.line}>
-      <Tick
-        checked={finished}
-        label={strings.tasks.tick(task.title)}
-        onPress={() => onTick(task)}
+      <Row
+        before={
+          <View style={styles.edge}>
+            <Tick
+              checked={finished}
+              label={strings.tasks.tick(task.title)}
+              onPress={() => onTick(task)}
+            />
+          </View>
+        }
+        title={task.title}
+        subtitle={taskSubtitle(task, now, { day: showDay, countdown: counts }) || undefined}
+        subtitleColor={late ? 'alertText' : 'ink2'}
+        trailing={<ToneDot tone={toneOf(task.category)} />}
+        onPress={() => router.push({ pathname: '/plan/task', params: { id: task.id } })}
+        complete={
+          finished
+            ? undefined
+            : { label: strings.tasks.tick(task.title), onComplete: () => onTick(task) }
+        }
+        actions={
+          onDelete && [{ icon: Trash, label: strings.tasks.delete, onPress: () => onDelete(task) }]
+        }
       />
-      <View style={styles.flex}>
-        <Row
-          title={task.title}
-          subtitle={taskSubtitle(task, now, { day: showDay }) || undefined}
-          subtitleColor={late ? 'alertText' : 'ink2'}
-          trailing={<ToneDot tone={toneOf(task.category)} />}
-          onPress={() => router.push({ pathname: '/plan/task', params: { id: task.id } })}
-          actions={
-            onDelete && [
-              { icon: Trash, label: strings.tasks.delete, onPress: () => onDelete(task) },
-            ]
-          }
-        />
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', alignItems: 'center', gap: space.xxs },
-  flex: { flex: 1 },
+  // out to the screen's edge, where the liquid comes from
+  line: { marginLeft: -bento.side },
+  edge: { paddingLeft: bento.side },
   tick: { width: 44, height: 48, justifyContent: 'center' },
   box: {
     width: 28,

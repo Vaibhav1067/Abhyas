@@ -33,6 +33,7 @@ describe('QuickProteinForm', () => {
     await press(more);
     await press(less);
     await fireEvent.changeText(screen.getByLabelText(strings.fuel.quickLabel), '  canteen thali ');
+    await press(`${strings.fuel.slot}: ${strings.fuel.slots.lunch}`);
     await press(strings.fuel.slots.dinner);
     await press(strings.fuel.add);
     expect(onSubmit).toHaveBeenCalledWith({

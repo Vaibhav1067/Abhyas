@@ -1,5 +1,6 @@
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { router } from 'expo-router';
+import { CaretRight, Plus } from 'phosphor-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -9,7 +10,6 @@ import {
   MEAL_SLOTS,
   type MealSlot,
   slotForHour,
-  proteinLeft,
   sumNutrients,
   wholeGrams,
 } from '@/domain/fuel';
@@ -18,28 +18,27 @@ import { useNow } from '@/features/train/useNow';
 import { haptics } from '@/services/haptics';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
-import { space } from '@/theme/tokens';
-import { BentoCol, BentoRow, BentoTile } from '@/ui/BentoTile';
+import { bento, space } from '@/theme/tokens';
+import { BentoRow, BentoTile } from '@/ui/BentoTile';
 import { Button } from '@/ui/Button';
 import { DotNumber } from '@/ui/DotNumber';
-import { EmptyState } from '@/ui/EmptyState';
 import { Field } from '@/ui/Field';
 import { LavaFill } from '@/ui/LavaFill';
+import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Sheet, type SheetRef } from '@/ui/Sheet';
 import { Stepper } from '@/ui/Stepper';
 import { Sticker } from '@/ui/Sticker';
-import { Headline, Text } from '@/ui/Text';
+import { Text } from '@/ui/Text';
 import { UndoBar, type UndoState, undoState } from '@/ui/UndoBar';
 import { useGoalSticker } from '@/ui/useGoalSticker';
 import type { DayKey } from '@/utils/dates';
 import { useToday } from '@/utils/useToday';
 
 import { attempt, done } from './attempt';
-import { DayHeader } from './components/DayHeader';
+import { DayTitle } from './components/DayHeader';
 import { entryTitle, MealSection } from './components/MealSection';
 import { type QuickProtein, QuickProteinForm } from './components/QuickProteinForm';
-import { type QuickAction, QuickAddTiles } from './QuickAddTiles';
 import {
   addWater,
   type EntryRow,
@@ -54,11 +53,28 @@ import {
   useGoalsOn,
 } from './repo';
 
+const QUICK_FOODS = ['eggs', 'whey'] as const;
 const WATER_STEPS = [250, 500] as const;
-/** Same rule as the Today water tile: the number moves into the water once it is high. */
-const WATER_SWITCH = 0.44;
+/** share of the tile above which the liquid is behind the number, and behind the label */
+const UNDER = 0.4;
+const COVERED = 0.94;
 
-/** Fuel: the protein lava lamp, quick adds, macros (optional), water, and the day's five meals. */
+/** A quiet one-tap add; the liquid that follows is the show. */
+function Quick({ label, onPress }: { label: string; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <PressableScale
+      haptic
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[styles.chip, { backgroundColor: c.tile }]}
+    >
+      <Text style={styles.chipText}>{label}</Text>
+    </PressableScale>
+  );
+}
+
+/** Fuel: the day's protein and water as two containers (tap one for an amount), then what was eaten. */
 export function FuelScreen() {
   const { c } = useTheme();
   const today = useToday();
@@ -70,8 +86,8 @@ export function FuelScreen() {
   const slot = slotForHour(new Date(useNow(60_000)).getHours());
 
   const { settings } = useSettings();
-  const { entries, loaded, fresh } = useDayEntries(day);
-  const waterMl = useDayWater(day);
+  const { entries, fresh } = useDayEntries(day);
+  const { ml: waterMl, fresh: waterFresh } = useDayWater(day);
   const { goalsOn, loaded: goalsLoaded } = useGoalsOn();
   const goals = goalsOn(day);
   const totals = sumNutrients(entries);
@@ -89,20 +105,13 @@ export function FuelScreen() {
   const [mealName, setMealName] = useState('');
   const [waterCustom, setWaterCustom] = useState(300);
 
-  const openAdd = useCallback(
-    (s: MealSlot) => router.push({ pathname: '/fuel/add', params: { day, slot: s } }),
-    [day],
-  );
+  const openAdd = () => router.push({ pathname: '/fuel/add', params: { day, slot } });
 
-  function onQuick(action: QuickAction) {
-    if (action === 'search') return openAdd(slot);
-    if (action === 'protein') return quickSheet.current?.present();
-    const id = attempt(() => logQuickFood(action, day, slot));
+  function onQuickFood(food: (typeof QUICK_FOODS)[number]) {
+    const id = attempt(() => logQuickFood(food, day, slot));
     if (!id) return;
     haptics.pour();
-    offerUndo(strings.fuel.added(strings.fuel.quickDone[action]), () =>
-      setEntryDeleted([id], true),
-    );
+    offerUndo(strings.fuel.added(strings.fuel.quickDone[food]), () => setEntryDeleted([id], true));
   }
 
   function onQuickProtein(q: QuickProtein) {
@@ -147,7 +156,6 @@ export function FuelScreen() {
   const protein = totals.proteinG;
   const goal = goals.proteinGoalG;
   const level = goal > 0 ? protein / goal : 0;
-  const left = proteinLeft(protein, goal);
   const goalSticker = useGoalSticker(
     day,
     wholeGrams(protein),
@@ -161,8 +169,8 @@ export function FuelScreen() {
   ] as const;
   const waterGoal = goals.waterGoalMl;
   const waterLevel = waterGoal > 0 ? waterMl / waterGoal : 0;
-  const submerged = waterLevel >= WATER_SWITCH;
-  const waterInk = submerged ? 'onWater' : 'onTile';
+  const litres = (waterMl / 1000).toFixed(1);
+  const waterOf = strings.fuel.waterOf(formatQty(waterGoal / 1000));
 
   return (
     <Screen
@@ -179,9 +187,6 @@ export function FuelScreen() {
           </Sheet>
           <Sheet ref={waterSheet} title={strings.fuel.waterSheet}>
             <View style={styles.sheet}>
-              <Text variant="label" color="ink2">
-                {strings.fuel.waterCustom}
-              </Text>
               <Stepper
                 value={waterCustom}
                 onChange={setWaterCustom}
@@ -232,31 +237,31 @@ export function FuelScreen() {
         </>
       }
     >
-      <View style={styles.top}>
-        <DayHeader day={day} today={today} onChange={setPicked} />
-      </View>
-      <View style={styles.header}>
-        <Headline>
-          {!loaded || !goalsLoaded
-            ? strings.tabs.fuel
-            : left > 0
-              ? strings.fuel.title(left)
-              : strings.fuel.goalMet}
-        </Headline>
-      </View>
+      <DayTitle day={day} today={today} onChange={setPicked} />
 
       <BentoRow>
         <BentoTile
           tone="proteinTile"
           rows={4}
           clip
-          accessibilityLabel={`${strings.today.protein} ${Math.round(protein)} ${strings.fuel.goal(goal)}`}
+          onPress={() => quickSheet.current?.present()}
+          accessibilityLabel={`${strings.today.protein} ${Math.round(protein)} ${strings.fuel.goal(goal)}, ${strings.fuel.quickSheet}`}
         >
-          <LavaFill level={level} color={c.lava} blobs={3} />
-          {/* a full tile covers its own label: 4 rows and 2 rows fill to it at different levels */}
-          <Text variant="label" color={level > 0.94 ? 'onLava' : 'onTile2'}>
+          <LavaFill
+            level={level}
+            color={c.lava}
+            blobs={3}
+            pours={fresh && goalsLoaded && 'powder'}
+          />
+          <Text variant="label" color={level > COVERED ? 'onLava' : 'onTile2'}>
             {strings.today.protein}
           </Text>
+          <Plus
+            size={18}
+            weight="bold"
+            color={level > COVERED ? c.onLava : c.onTile2}
+            style={styles.plus}
+          />
           {goalSticker ? (
             <Sticker
               label={strings.stickers.goalMet}
@@ -270,15 +275,54 @@ export function FuelScreen() {
               value={Math.round(protein)}
               // three digits at 1.3× font scale still fit the half-width tile
               size={protein >= 100 ? 64 : 72}
-              color={level > 0.4 ? 'onLava' : 'onTile'}
+              color={level > UNDER ? 'onLava' : 'onTile'}
             />
-            <Text variant="label" color={level > 0.4 ? 'onLava' : 'onTile'}>
+            <Text variant="label" color={level > UNDER ? 'onLava' : 'onTile'}>
               {strings.fuel.goal(goal)}
             </Text>
           </View>
         </BentoTile>
-        <QuickAddTiles onPick={onQuick} />
+        <BentoTile
+          tone="waterTile"
+          rows={4}
+          clip
+          onPress={() => waterSheet.current?.present()}
+          accessibilityLabel={`${strings.fuel.water} ${litres} ${waterOf}, ${strings.fuel.waterSheet}`}
+        >
+          <LavaFill
+            level={waterLevel}
+            color={c.water}
+            surfaceColor={c.waterSurface}
+            sheenColor={c.waterSheen}
+            blobs={0}
+            pours={waterFresh && goalsLoaded}
+          />
+          <Text variant="label" color={waterLevel > COVERED ? 'onWater' : 'onTile2'}>
+            {strings.fuel.water}
+          </Text>
+          <Plus
+            size={18}
+            weight="bold"
+            color={waterLevel > COVERED ? c.onWater : c.onTile2}
+            style={styles.plus}
+          />
+          <View style={styles.bottom}>
+            <DotNumber value={litres} size={64} color={waterLevel > UNDER ? 'onWater' : 'onTile'} />
+            <Text variant="label" color={waterLevel > UNDER ? 'onWater' : 'onTile'}>
+              {waterOf}
+            </Text>
+          </View>
+        </BentoTile>
       </BentoRow>
+
+      <View style={styles.quick}>
+        {QUICK_FOODS.map((food) => (
+          <Quick key={food} label={strings.fuel.quick[food]} onPress={() => onQuickFood(food)} />
+        ))}
+        {WATER_STEPS.map((ml) => (
+          <Quick key={ml} label={strings.fuel.waterAdd(ml)} onPress={() => onWater(ml)} />
+        ))}
+      </View>
 
       {settings.macros ? (
         <BentoTile
@@ -297,77 +341,55 @@ export function FuelScreen() {
         </BentoTile>
       ) : null}
 
-      <BentoRow>
-        <BentoTile
-          tone="waterTile"
-          rows={2}
-          clip
-          onPress={() => waterSheet.current?.present()}
-          accessibilityLabel={`${strings.fuel.water} ${formatQty(waterMl / 1000)} ${strings.fuel.waterOf(formatQty(waterGoal / 1000))}`}
-        >
-          <LavaFill
-            level={waterLevel}
-            color={c.water}
-            surfaceColor={c.waterSurface}
-            sheenColor={c.waterSheen}
-            blobs={0}
-          />
-          <Text variant="label" color={waterLevel > 0.89 ? 'onWater' : 'onTile2'}>
-            {strings.fuel.water}
-          </Text>
-          <View style={[submerged ? styles.bottom : styles.underLabel, styles.inline]}>
-            <DotNumber value={(waterMl / 1000).toFixed(1)} size={38} color={waterInk} />
-            <Text variant="label" color={waterInk}>
-              {strings.fuel.waterOf(formatQty(waterGoal / 1000))}
-            </Text>
-          </View>
-        </BentoTile>
-        <BentoCol>
-          {WATER_STEPS.map((ml) => (
-            <BentoTile
-              key={ml}
-              tone="waterTile"
-              accessibilityLabel={strings.fuel.waterAdd(ml)}
-              onPress={() => onWater(ml)}
-            >
-              <Text variant="title" color="onTile" style={styles.bottom}>
-                {strings.fuel.waterAdd(ml)}
-              </Text>
-            </BentoTile>
-          ))}
-        </BentoCol>
-      </BentoRow>
+      <Button label={strings.fuel.addFood} onPress={openAdd} style={styles.add} />
 
-      <Text variant="label" color="ink2" style={styles.section} accessibilityRole="header">
-        {strings.fuel.meals}
-      </Text>
-      {loaded && !entries.length ? (
-        <EmptyState note={strings.fuel.emptyDay} onPress={() => openAdd(slot)} />
-      ) : (
-        MEAL_SLOTS.map((s) => (
-          <MealSection
-            key={s}
-            slot={s}
-            entries={slots[s]}
-            macros={settings.macros}
-            onAdd={openAdd}
-            onSave={onSave}
-            onDelete={onDelete}
-          />
-        ))
-      )}
+      {MEAL_SLOTS.filter((s) => slots[s].length).map((s) => (
+        <MealSection
+          key={s}
+          slot={s}
+          entries={slots[s]}
+          macros={settings.macros}
+          onSave={onSave}
+          onDelete={onDelete}
+        />
+      ))}
+
+      <PressableScale
+        accessibilityLabel={strings.fuel.history}
+        onPress={() => router.push('/fuel/history')}
+        style={styles.history}
+      >
+        <Text variant="verb" color="ink2">
+          {strings.fuel.history}
+        </Text>
+        <CaretRight size={18} weight="bold" color={c.ink2} />
+      </PressableScale>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { marginTop: space.xs },
-  header: { marginBottom: space.xs },
   bottom: { marginTop: 'auto' },
-  underLabel: { marginTop: space.xs },
-  inline: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  sticker: { position: 'absolute', top: 30, right: 6 },
-  section: { marginTop: space.md },
+  plus: { position: 'absolute', top: 11, right: 12 },
+  sticker: { position: 'absolute', top: 36, right: 6 },
+  quick: { flexDirection: 'row', gap: bento.gap },
+  chip: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipText: { textAlign: 'center' },
+  add: { marginTop: space.sm },
+  history: {
+    minHeight: 48,
+    marginTop: space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   sheet: { gap: space.md },
   macros: { flexDirection: 'row', justifyContent: 'space-between' },
   macro: { gap: 2 },

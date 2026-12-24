@@ -213,7 +213,7 @@ function Form({ existing, initial, problems, tags }: FormProps) {
         </View>
       </Section>
       <Section label={f.day}>
-        <DayHeader day={v.day} today={today} onChange={(day) => set({ day })} history={false} />
+        <DayHeader day={v.day} today={today} onChange={(day) => set({ day })} />
       </Section>
       <Button label={f.save} tone="dsaTile" onTone="onTile" disabled={!!problem} onPress={save} />
 

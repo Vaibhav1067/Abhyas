@@ -30,6 +30,8 @@ type Props = {
   delay?: number;
   /** cut-out diameter */
   size?: number;
+  /** a new best has a feel of its own */
+  feel?: 'success' | 'record';
   style?: StyleProp<ViewStyle>;
 };
 
@@ -41,6 +43,7 @@ export function Sticker({
   slap: slapIt = true,
   delay = 400,
   size = 72,
+  feel = 'success',
   style,
 }: Props) {
   const { c, name } = useTheme();
@@ -54,7 +57,7 @@ export function Sticker({
 
   useEffect(() => {
     if (!slap) return;
-    const t = setTimeout(haptics.success, delay + 120);
+    const t = setTimeout(haptics[feel], delay + 120);
     if (reduceMotion) {
       s.set(withDelay(delay, withTiming(1, { duration: 150 })));
     } else {
@@ -70,7 +73,7 @@ export function Sticker({
       r.set(withDelay(delay, withSpring(tilt, motion.spring)));
     }
     return () => clearTimeout(t);
-  }, [slap, delay, tilt, reduceMotion, s, r]);
+  }, [slap, delay, tilt, feel, reduceMotion, s, r]);
 
   const anim = useAnimatedStyle(() =>
     reduceMotion

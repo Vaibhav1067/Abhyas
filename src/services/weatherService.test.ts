@@ -20,8 +20,28 @@ describe('fetchWeather (no network: a fake fetch)', () => {
     });
     expect(urls).toEqual([
       'https://geocoding-api.open-meteo.com/v1/search?name=New%20Delhi%20%26%20co&count=1&language=en&format=json',
-      'https://api.open-meteo.com/v1/forecast?latitude=13.08784&longitude=80.27847&current=temperature_2m',
+      'https://api.open-meteo.com/v1/forecast?latitude=13.08784&longitude=80.27847&current=temperature_2m,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1',
     ]);
+  });
+
+  it('brings the sky and the sun along when they are there, and does without them', async () => {
+    const full = {
+      current: { temperature_2m: 27.4, weather_code: 61 },
+      daily: { time: ['2026-12-22'], sunrise: ['2026-12-22T06:26'], sunset: ['2026-12-22T17:48'] },
+    };
+    const r = await fetchWeather('A', fakeFetch(fixture.geocode, full).impl);
+    expect(r).toEqual({
+      ok: true,
+      weather: {
+        place: 'Chennai',
+        tempC: 27,
+        sky: 'rain',
+        sun: { rise: 6 + 26 / 60, set: 17 + 48 / 60 },
+      },
+    });
+    const polar = { ...full, daily: { sunrise: [''], sunset: [''] } };
+    const night = await fetchWeather('A', fakeFetch(fixture.geocode, polar).impl);
+    expect(night.ok && night.weather.sun).toBeUndefined();
   });
 
   it('notFound when Open-Meteo leaves out the results', async () => {

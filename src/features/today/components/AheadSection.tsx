@@ -8,7 +8,6 @@ import type { TaskRow } from '@/features/tasks/repo';
 import { strings } from '@/strings';
 import { space } from '@/theme/tokens';
 import { DotNumber } from '@/ui/DotNumber';
-import { EmptyState } from '@/ui/EmptyState';
 import { HairlineList } from '@/ui/HairlineList';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
@@ -17,7 +16,7 @@ import type { DayKey } from '@/utils/dates';
 import type { Board } from '../useTodayBoard';
 import { SectionLabel } from './SectionLabel';
 
-/** One task with its countdown in Doto on the left; only the late ones are red. */
+/** One task: its countdown in Doto, then its name. The day and category are on its own page. */
 function AheadRow({ task, now, today }: { task: TaskRow; now: number; today: DayKey }) {
   const c = countdown(task, now);
   if (!c || !task.dueDay) return null;
@@ -42,17 +41,14 @@ function AheadRow({ task, now, today }: { task: TaskRow; now: number; today: Day
           {unit}
         </Text>
       </View>
-      <View style={styles.text}>
-        <Text numberOfLines={1}>{task.title}</Text>
-        <Text variant="caption" color="ink2" numberOfLines={1}>
-          {about}
-        </Text>
-      </View>
+      <Text numberOfLines={2} style={styles.title}>
+        {task.title}
+      </Text>
     </PressableScale>
   );
 }
 
-/** What's ahead: an exam within two weeks as a tile, then the next three dated tasks. */
+/** What's ahead: an exam within two weeks as a tile, then the next three dated tasks. With neither it isn't shown. */
 export function AheadSection({
   ahead,
   now,
@@ -73,12 +69,7 @@ export function AheadSection({
             <AheadRow key={task.id} task={task} now={now} today={today} />
           ))}
         </HairlineList>
-      ) : exam ? null : (
-        <EmptyState
-          note={strings.tasks.empty.upcoming}
-          onPress={() => router.push({ pathname: '/plan/task', params: { day: today } })}
-        />
-      )}
+      ) : null}
     </>
   );
 }
@@ -86,5 +77,5 @@ export function AheadSection({
 const styles = StyleSheet.create({
   row: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   countdown: { width: 76, alignItems: 'flex-start', paddingVertical: 6 },
-  text: { flex: 1, gap: 1 },
+  title: { flex: 1 },
 });

@@ -13,7 +13,12 @@ jest.mock('react-native-reanimated', () => {
   const same = (v) => v;
   const layout = { springify: () => layout, duration: () => layout, delay: () => layout };
   const useSharedValue = (initial) => {
-    const s = { value: initial, get: () => s.value, set: (v) => void (s.value = v) };
+    const s = {
+      value: initial,
+      get: () => s.value,
+      set: (v) => void (s.value = v),
+      modify: (fn) => void (s.value = fn(s.value)),
+    };
     return s;
   };
   const Animated = {
@@ -27,6 +32,10 @@ jest.mock('react-native-reanimated', () => {
     default: Animated,
     ...Animated,
     useSharedValue,
+    makeMutable: useSharedValue,
+    useAnimatedReaction: () => {},
+    useAnimatedScrollHandler: () => () => {},
+    useFrameCallback: () => ({ setActive: () => {} }),
     useAnimatedStyle: (fn) => fn(),
     useDerivedValue: (fn) => ({ value: fn(), get: fn }),
     useReducedMotion: () => true,
@@ -37,13 +46,21 @@ jest.mock('react-native-reanimated', () => {
     withSequence: (...a) => a[a.length - 1],
     cancelAnimation: () => {},
     runOnJS: same,
+    ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
     Easing: new Proxy({}, { get: () => () => same }),
     FadeIn: layout,
     FadeOut: layout,
     FadeInDown: layout,
+    FadeInRight: layout,
     FadeOutDown: layout,
     LinearTransition: layout,
   };
+});
+
+// Its worklets have no second thread to go to either.
+jest.mock('react-native-worklets', () => {
+  const now = (fn, ...args) => void fn(...args);
+  return { scheduleOnRN: now, scheduleOnUI: now };
 });
 
 // Every screen is the one in front; a test that needs otherwise overrides the mock. (The real hook
@@ -52,6 +69,7 @@ jest.mock('@/ui/useFocused', () => {
   const useFocused = jest.fn(() => true);
   return {
     useFocused,
+    StageContext: require('react').createContext(true),
     useIdleMotion: () => useFocused() && !require('react-native-reanimated').useReducedMotion(),
   };
 });

@@ -144,35 +144,60 @@ export type BriefInput = {
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** "Push day. 28 g of protein to go. Two problems, one review." */
-export function brief(v: BriefInput): string {
+/** `tone` marks what is still open; words, punctuation and finished things have none. */
+export type BriefPart = {
+  text: string;
+  tone?: 'session' | 'protein' | 'dsa' | 'task' | 'habit';
+};
+
+/** The brief in pieces, spaces and punctuation included: joined they are exactly `brief(v)`. */
+export function briefParts(v: BriefInput): BriefPart[] {
   const b = strings.today.brief;
   const count = (n: number, word: readonly [string, string]) =>
     `${b.numbers[n] ?? n} ${word[n === 1 ? 0 : 1]}`;
-  const out: string[] = [];
+  const out: BriefPart[][] = [];
+  const session = (line: string) =>
+    out.push([{ text: line.replace(/\.$/, ''), tone: 'session' }, { text: '.' }]);
 
-  if (typeof v.session === 'string') out.push(b[v.session]);
+  if (v.session === 'running') session(b.running);
+  else if (typeof v.session === 'string') out.push([{ text: b[v.session] }]);
   else if (v.session) {
     const name = v.session.day.trim().replace(/\.$/, '');
-    out.push(/\bday$/i.test(name) ? `${name}.` : b.dayOf(name));
+    session(/\bday$/i.test(name) ? `${name}.` : b.dayOf(name));
   }
 
   if (v.proteinLeftG !== null)
-    out.push(v.proteinLeftG > 0 ? b.protein(v.proteinLeftG) : b.proteinMet);
+    out.push(
+      v.proteinLeftG > 0
+        ? [{ text: b.protein(v.proteinLeftG), tone: 'protein' }, { text: b.toGo }]
+        : [{ text: b.proteinMet }],
+    );
 
   if (v.dsa) {
     const { left, reviews, solvedToday } = v.dsa;
-    const todo = [left > 0 && count(left, b.problem), reviews > 0 && count(reviews, b.review)];
-    const line = todo.filter(Boolean).join(', ');
-    if (line) out.push(`${capital(line)}.`);
-    else if (solvedToday > 0) out.push(b.dsaDone);
+    const problems = left > 0 && count(left, b.problem);
+    const due = reviews > 0 && count(reviews, b.review);
+    const line: BriefPart[] = [];
+    if (problems) line.push({ text: capital(problems), tone: 'dsa' });
+    if (problems && due) line.push({ text: ', ' });
+    if (due) line.push({ text: problems ? due : capital(due), tone: 'dsa' });
+    if (line.length) out.push([...line, { text: '.' }]);
+    else if (solvedToday > 0) out.push([{ text: b.dsaDone }]);
   }
 
-  if (v.due) out.push(`${capital(count(v.due, b.task))}.`);
+  if (v.due) out.push([{ text: capital(count(v.due, b.task)), tone: 'task' }, { text: b.due }]);
   // habits have their own list; they only speak up when nothing else does
-  if (!out.length && v.habitsLeft) out.push(`${capital(count(v.habitsLeft, b.habit))}.`);
-  return out.join(' ') || b.clear;
+  if (!out.length && v.habitsLeft)
+    out.push([{ text: capital(count(v.habitsLeft, b.habit)), tone: 'habit' }, { text: b.toGo }]);
+  if (!out.length) return [{ text: b.clear }];
+  return out.flatMap((sentence, i) => (i ? [{ text: ' ' }, ...sentence] : sentence));
 }
+
+/** "Push day. 28 g of protein to go. Two problems, one review." */
+export const brief = (v: BriefInput): string =>
+  briefParts(v)
+    .map((p) => p.text)
+    .join('');
 
 // ─── streaks ─────────────────────────────────────────────────────────────────────────────────────
 

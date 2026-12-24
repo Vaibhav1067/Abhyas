@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
 import { scoreWeightDefaults, scoreWeightsSchema } from './dayscore';
+import { EFFORTS } from './effort';
 import { focusConfigDefaults, focusConfigSchema, focusStateSchema } from './focus';
 import { FREEZES_PER_MONTH } from './habits';
+import { SKY_KINDS } from './sky';
 
 /** Minutes after local midnight (0–1439): reminder times, quiet hours. */
 const minuteOfDay = z.number().int().min(0).max(1439);
@@ -102,6 +104,10 @@ export const settingSchemas = {
     .nullable(),
   /** the running stopwatch of a timed set, as its start instant (survives a killed app) */
   setTimer: z.object({ setId: z.string(), startedAt: z.number() }).nullable(),
+  /** the live workout: one exercise at a time, or every exercise in a list */
+  workoutView: z.enum(['focus', 'list']),
+  /** how hard the running workout was started (see domain/effort) */
+  workoutEffort: z.enum(EFFORTS),
   /** per-day changes to the split (swap, move, rest, skip) and the missed day already offered */
   trainPlan: z.object({ overrides: z.record(dayKey, override), missedHandled: dayKey.nullable() }),
   /** section keys of the Today board; plain strings, domain/today drops the ones it doesn't know */
@@ -109,7 +115,14 @@ export const settingSchemas = {
   weather: z.object({ on: z.boolean(), city: z.string().max(60) }),
   /** the last weather reading, good for an hour */
   weatherCache: z
-    .object({ city: z.string(), place: z.string(), tempC: z.number(), at: z.number() })
+    .object({
+      city: z.string(),
+      place: z.string(),
+      tempC: z.number(),
+      at: z.number(),
+      sky: z.enum(SKY_KINDS).optional(),
+      sun: z.object({ rise: z.number(), set: z.number() }).optional(),
+    })
     .nullable(),
   /** how much each part counts in the Day Score */
   scoreWeights: scoreWeightsSchema,
@@ -158,6 +171,8 @@ export const settingDefaults: AppSettings = {
   overload: { upperKg: 2.5, lowerKg: 5 },
   restTimer: null,
   setTimer: null,
+  workoutView: 'focus',
+  workoutEffort: 'normal',
   trainPlan: { overrides: {}, missedHandled: null },
   scoreWeights: scoreWeightDefaults,
   todayLayout: { order: [], hidden: [] },

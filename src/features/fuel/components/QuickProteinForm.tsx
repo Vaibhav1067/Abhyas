@@ -7,7 +7,6 @@ import { space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { Stepper } from '@/ui/Stepper';
-import { Text } from '@/ui/Text';
 
 import { SlotPicker } from './SlotPicker';
 
@@ -29,9 +28,6 @@ export function QuickProteinForm({
   const [min, max] = FOOD_LIMITS.quickProtein;
   return (
     <View style={styles.form}>
-      <Text variant="label" color="ink2">
-        {strings.fuel.quickGrams}
-      </Text>
       <Stepper
         value={grams}
         onChange={setGrams}

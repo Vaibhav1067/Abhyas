@@ -41,9 +41,14 @@ type Described = TaskLite & {
 
 /**
  * The line under a task: countdown (deadlines and late tasks), day, time, category, priority when
- * it isn't the default, checklist progress. `day: false` when a heading already says the day.
+ * it isn't the default, checklist progress. `day: false` when a heading already says the day;
+ * `countdown` shows or hides the time left whatever kind of task it is (a late one always says so).
  */
-export function taskSubtitle(task: Described, now: number, { day = true } = {}): string {
+export function taskSubtitle(
+  task: Described,
+  now: number,
+  { day = true, countdown: counts = task.isDeadline }: { day?: boolean; countdown?: boolean } = {},
+): string {
   const today = dayKey(now);
   const steps = task.subtasks.length
     ? t.steps(task.subtasks.filter((s) => s.done).length, task.subtasks.length)
@@ -54,7 +59,7 @@ export function taskSubtitle(task: Described, now: number, { day = true } = {}):
   }
   const c = countdown(task, now);
   return [
-    c && (task.isDeadline || c.state === 'overdue') ? countdownText(c) : null,
+    c && (counts || c.state === 'overdue') ? countdownText(c) : null,
     day && task.dueDay ? taskDayLabel(task.dueDay, today) : null,
     task.dueTime,
     task.category?.name,

@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 
 import { solvedPerDay, solvedSplit } from '@/domain/code';
 import { proteinHistory, proteinLeft, sumNutrients } from '@/domain/fuel';
-import { habitStats } from '@/domain/habits';
+import { habitStats, isDone } from '@/domain/habits';
 import { volume } from '@/domain/lifting';
 import { mochiPose } from '@/domain/mochi';
 import { dailyAsk, dsaStreak, pace } from '@/domain/pace';
@@ -14,7 +14,6 @@ import { todayView } from '@/domain/tasks';
 import { estimateMinutes } from '@/domain/templates';
 import {
   ahead,
-  brief,
   gymStreak,
   habitsToday,
   longestStreak,
@@ -34,7 +33,9 @@ import {
   useDoneSets,
   useWorkoutsBetween,
 } from '@/features/train/repo';
-import { addDays, type DayKey, daysBetween } from '@/utils/dates';
+import { addDays, type DayKey } from '@/utils/dates';
+
+import { nextThing } from './nextThing';
 
 export type Session =
   | { kind: 'running' | 'rest' | 'skipped' | 'free' | 'noSplit' }
@@ -117,7 +118,7 @@ function useSession(today: DayKey, settings: AppSettings) {
 
 function useProtein(today: DayKey) {
   const { entries, loaded } = useDayEntries(today);
-  const waterMl = useDayWater(today);
+  const water = useDayWater(today);
   const { goalsOn, loaded: goalsLoaded } = useGoalsOn();
   const { totals, loaded: totalsLoaded } = useProteinByDay(addDays(today, -STREAK_DAYS), today);
   const streak = useMemo(() => {
@@ -129,10 +130,10 @@ function useProtein(today: DayKey) {
   return {
     grams: sumNutrients(entries).proteinG,
     goalG: goals.proteinGoalG,
-    waterMl,
+    waterMl: water.ml,
     waterGoalMl: goals.waterGoalMl,
     streak,
-    loaded: loaded && goalsLoaded && totalsLoaded,
+    loaded: loaded && goalsLoaded && totalsLoaded && water.loaded,
     // just past midnight the query still holds yesterday's entries for a moment
     ofToday: loaded && goalsLoaded && entries.every((e) => e.day === today),
   };
@@ -154,7 +155,6 @@ function useDsa(today: DayKey, before: number) {
   return {
     ...s,
     target: plan.target,
-    startDay: plan.startDay,
     left: Math.max(0, target - s.solvedToday),
     reviews: revisits.filter((r) => r.dueDay <= today).length,
     loaded: loaded && plan.loaded && revisitsLoaded,
@@ -173,8 +173,16 @@ export function useTodayBoard(today: DayKey, now: number, settings: AppSettings)
   const rituals = useMemo(() => {
     // X-times-a-week habits count weeks, so they can't sit beside day streaks
     const daily = habits.filter((h) => !h.archived && h.schedule.kind !== 'times_per_week');
+    const due = habitsToday(habits, today);
     return {
-      ...habitsToday(habits, today),
+      doneCount: due.doneCount,
+      total: due.total,
+      // the habit of the week stays first
+      open: due.rows.filter((h) => !isDone(h, today)),
+      // always in the same order, so each keeps its marble when it is done
+      marbles: [...due.rows, ...due.done]
+        .map((h) => ({ id: h.id, icon: h.icon, tone: h.tone, done: isDone(h, today) }))
+        .sort((a, b) => (a.id < b.id ? -1 : 1)),
       any: habits.some((h) => !h.archived),
       streak: Math.max(0, ...daily.map((h) => habitStats(h, today, habitFreezes).current)),
     };
@@ -214,8 +222,7 @@ export function useTodayBoard(today: DayKey, now: number, settings: AppSettings)
       dsa: on.dsa ? dsa : null,
       habits: on.habits ? { done: rituals.doneCount, total: rituals.total } : null,
     }),
-    dayNumber: daysBetween(dsa.startDay, today) + 1,
-    brief: brief({
+    next: nextThing({
       session: on.gym ? planned : null,
       proteinLeftG: on.protein ? proteinLeft(fuel.grams, fuel.goalG) : null,
       dsa: on.dsa ? dsa : null,

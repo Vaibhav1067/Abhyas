@@ -29,6 +29,7 @@ import {
   ensureDayTemplates,
   finishWorkout,
   moveProgramDay,
+  previewWorkout,
   removeExercise,
   replaceWorkoutExercise,
   saveExercise,
@@ -293,6 +294,31 @@ describe('live workout', () => {
     expect(db.select().from(schema.workouts).get()).toMatchObject({ day: TUE, status: 'done' });
   });
 
+  it('one finished hours late ended with its last set', () => {
+    const db = freshDb();
+    saveSplit(db, presetSplit('ppl'), TUE);
+    const id = pushWorkout(db);
+    logBench(db, id, 60, 5);
+    const last = T0 + 50 * 60000;
+    db.update(schema.sets).set({ updatedAt: last }).run();
+    finishWorkout(db, id, { now: T0 + 17 * 3600000, today: '2026-12-16', overrides: {} });
+    expect(db.select().from(schema.workouts).get()?.endedAt).toBe(last);
+  });
+
+  it('a first-time weight carries over to the working sets that have none', () => {
+    const db = freshDb();
+    saveSplit(db, presetSplit('ppl'), TUE);
+    const bench = exercisesOf(db, pushWorkout(db))[0];
+    const ids = setsOf(db, bench.id).map((s) => s.id);
+    const weights = () => setsOf(db, bench.id).map((s) => s.weightKg);
+    expect(weights().every((x) => x === null)).toBe(true);
+    updateSet(db, ids[2], { weightKg: 50 });
+    updateSet(db, ids[1], { weightKg: 60 });
+    setCompleted(db, ids[1], true);
+    // not back to the one before, not over one already chosen
+    expect(weights()).toEqual([null, 60, 50, ...ids.slice(3).map(() => 60)]);
+  });
+
   it('pre-fills from last time, suggests overload, and flags a PR on the second workout', () => {
     const db = freshDb();
     saveSplit(db, presetSplit('ppl'), TUE);
@@ -358,6 +384,10 @@ describe('live workout', () => {
     const [a, b] = exercisesOf(db, w);
     expect(setCompleted(db, setsOf(db, a.id)[0].id, true).restSec).toBeNull();
     expect(setCompleted(db, setsOf(db, b.id)[0].id, true).restSec).toBe(150);
+    // a warm-up rests on its own and doesn't shift the rounds
+    updateSet(db, setsOf(db, a.id)[1].id, { setType: 'warmup' });
+    expect(setCompleted(db, setsOf(db, a.id)[1].id, true).restSec).not.toBeNull();
+    expect(setCompleted(db, setsOf(db, a.id)[2].id, true).restSec).toBeNull();
   });
 
   it('add, duplicate, remove sets; add and replace exercises keep done work', () => {
@@ -539,6 +569,95 @@ describe('past workouts and history', () => {
     // bench is 4 sets: a third fewer is 3
     expect(list).toHaveLength(3);
     expect(list[0].weightKg).toBe(90);
+  });
+
+  it('a light or hard day changes the sets but never the weight, and leaves no trace', () => {
+    const db = freshDb();
+    saveSplit(db, presetSplit('ppl'), TUE);
+    const w1 = pushWorkout(db);
+    logBench(db, w1, 100, 6);
+    finishWorkout(db, w1, { now: T0 + 1, today: TUE, overrides: {} });
+    const programDayId = dayNamed(db, 'Push').id;
+    const DAY = 86400000;
+    let n = 0;
+    const session = (effort: 'light' | 'normal' | 'hard') => {
+      n += 1;
+      const o = { programDayId, now: T0 + n * DAY, prefs: { ...prefs, effort } };
+      const preview = previewWorkout(db, o)[0].sets;
+      const id = startWorkout(db, { ...o, day: TUE });
+      const list = setsOf(db, exercisesOf(db, id)[0].id);
+      // the preview shows what the workout then holds
+      expect(list.map((s) => [s.weightKg, s.reps])).toEqual(
+        preview.map((s) => [s.weightKg, s.reps]),
+      );
+      logBench(db, id, 100, 6);
+      finishWorkout(db, id, { now: T0 + n * DAY + 1, today: TUE, overrides: {} });
+      return list.map((s) => s.weightKg);
+    };
+    expect(session('light')).toEqual([100, 100, 100]);
+    expect(session('normal')).toEqual([100, 100, 100, 100]);
+    expect(session('hard')).toEqual([100, 100, 100, 100, 100]);
+    expect(session('normal')).toEqual([100, 100, 100, 100]);
+  });
+
+  it('a light day keeps the heavier last sets for next time, even twice in a row', () => {
+    const db = freshDb();
+    saveSplit(db, presetSplit('ppl'), TUE);
+    const programDayId = (ensureDayTemplates(db), dayNamed(db, 'Push').id);
+    let n = 0;
+    const session = (effort: 'light' | 'normal', type?: number[]) => {
+      n += 1;
+      const at = T0 + n * 86400000;
+      const id = startWorkout(db, { programDayId, now: at, day: TUE, prefs: { ...prefs, effort } });
+      const list = setsOf(db, exercisesOf(db, id)[0].id);
+      list.forEach((s, i) => {
+        if (type) updateSet(db, s.id, { weightKg: type[i], reps: 5 });
+        setCompleted(db, s.id, true);
+      });
+      finishWorkout(db, id, { now: at + 1, today: TUE, overrides: {} });
+      return list.map((s) => s.weightKg);
+    };
+    session('normal', [60, 70, 80, 90]);
+    expect(session('light')).toEqual([60, 70, 80]);
+    expect(session('light')).toEqual([60, 70, 80]);
+    expect(session('normal')).toEqual([60, 70, 80, 90]);
+  });
+
+  it('an exercise swapped in on a light day gets no overload step and keeps the set count', () => {
+    const db = freshDb();
+    saveSplit(db, presetSplit('ppl'), TUE);
+    const w1 = pushWorkout(db);
+    logBench(db, w1, 60, 10);
+    finishWorkout(db, w1, { now: T0 + 1, today: TUE, overrides: {} });
+    const swapped = (effort: 'light' | 'normal', n: number) => {
+      const id = startWorkout(db, {
+        programDayId: dayNamed(db, 'Push').id,
+        now: T0 + n * 86400000,
+        day: TUE,
+        prefs: { ...prefs, effort },
+      });
+      const second = exercisesOf(db, id)[1];
+      const count = setsOf(db, second.id).length;
+      const list = setsOf(db, replaceWorkoutExercise(db, second.id, BENCH, prefs));
+      expect(list).toHaveLength(count);
+      discardWorkout(db, id);
+      return list[0].weightKg;
+    };
+    expect(swapped('light', 1)).toBe(60);
+    expect(swapped('normal', 2)).toBe(62.5);
+  });
+
+  it('a light day skips the overload step', () => {
+    const db = freshDb();
+    saveSplit(db, presetSplit('ppl'), TUE);
+    const w1 = pushWorkout(db);
+    logBench(db, w1, 60, 10);
+    finishWorkout(db, w1, { now: T0 + 1, today: TUE, overrides: {} });
+    const o = { programDayId: dayNamed(db, 'Push').id, now: T0 + 86400000 };
+    const kgOn = (effort: 'light' | 'normal') =>
+      previewWorkout(db, { ...o, prefs: { ...prefs, effort } })[0].sets[0].weightKg;
+    expect(kgOn('normal')).toBe(62.5);
+    expect(kgOn('light')).toBe(60);
   });
 });
 

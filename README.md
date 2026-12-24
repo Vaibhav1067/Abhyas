@@ -118,7 +118,8 @@ cd android
 ./gradlew app:assembleRelease
 ```
 
-The local APK lands in `android/app/build/outputs/apk/release/`. The two are signed with different keys, so Android will
+The local APK lands in `android/app/build/outputs/apk/release/`. It is signed with the key in `~/abhyas-keys` if there is one
+(`plugins/with-release-signing.js`), else with the public debug key, which is for testing only. The two builds are signed with different keys, so Android will
 not install one over the other. Export a backup before switching.
 
 ## Project structure

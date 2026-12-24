@@ -7,6 +7,7 @@ import {
   availableSections,
   boardRows,
   brief,
+  briefParts,
   type BriefInput,
   greetingFor,
   gymStreak,
@@ -166,6 +167,50 @@ describe('brief', () => {
     expect(brief({ ...off, session: 'rest', habitsLeft: 3 })).toBe('Rest day.');
     expect(brief(off)).toBe('A clear day.');
     expect(brief({ ...off, due: 0, habitsLeft: 0, dsa })).toBe('A clear day.');
+  });
+});
+
+describe('briefParts', () => {
+  const off: BriefInput = {
+    session: null,
+    proteinLeftG: null,
+    dsa: null,
+    due: null,
+    habitsLeft: null,
+  };
+  it('tones what is still open and leaves the words around it plain', () => {
+    const v: BriefInput = {
+      ...off,
+      session: { day: 'Push' },
+      proteinLeftG: 28,
+      dsa: { left: 2, reviews: 1, solvedToday: 0 },
+      due: 1,
+    };
+    expect(briefParts(v)).toEqual([
+      { text: 'Push day', tone: 'session' },
+      { text: '.' },
+      { text: ' ' },
+      { text: '28 g of protein', tone: 'protein' },
+      { text: ' to go.' },
+      { text: ' ' },
+      { text: 'Two problems', tone: 'dsa' },
+      { text: ', ' },
+      { text: 'one review', tone: 'dsa' },
+      { text: '.' },
+      { text: ' ' },
+      { text: 'One task', tone: 'task' },
+      { text: ' due.' },
+    ]);
+  });
+  it('a running workout and rituals are open too; finished things are plain', () => {
+    expect(briefParts({ ...off, session: 'running' })[0]).toEqual({
+      text: 'Workout running',
+      tone: 'session',
+    });
+    expect(briefParts({ ...off, habitsLeft: 1 })[0]).toEqual({ text: 'One ritual', tone: 'habit' });
+    const dsa = { left: 0, reviews: 0, solvedToday: 1 };
+    const done = briefParts({ ...off, session: 'done', proteinLeftG: 0, dsa });
+    expect(done.some((p) => p.tone)).toBe(false);
   });
 });
 

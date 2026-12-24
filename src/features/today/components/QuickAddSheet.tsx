@@ -61,7 +61,7 @@ export function QuickAddSheet({ ref, day, onAdded }: Props) {
           textInput={BottomSheetTextInput}
         />
       ) : (
-        <QuickAddTiles layout="grid" onPick={onPick} />
+        <QuickAddTiles onPick={onPick} />
       )}
     </Sheet>
   );

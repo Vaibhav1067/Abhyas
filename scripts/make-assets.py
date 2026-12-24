@@ -1,8 +1,9 @@
-"""Generate the static image assets: app icon set, splash marks, favicon and a small-size preview.
+"""Generate the static image assets: app icon set, empty splash, favicon and a small-size preview.
 
-The mark is Mochi, the mascot the user picked on 16 Dec 2026: a round protein-lava blob with pixel
-eyes, blush and a little drip (docs/DESIGN.md, "Mascot"). An earlier dot-matrix "A" was replaced. Run: python scripts/make-assets.py   (needs Pillow). Output is committed, so this
-only needs re-running when the look changes. Deterministic.
+The mark is "Raise the bar": the ā of Abhyās, a round a under the bar you keep raising. Its numbers
+are the ones in src/ui/logo.ts, which the app draws when it starts. (Mochi, the icon before it, stays
+the mascot inside the app.) Run: python scripts/make-assets.py   (needs Pillow). Output is committed,
+so this only needs re-running when the look changes. Deterministic.
 """
 
 from pathlib import Path
@@ -14,67 +15,39 @@ IMAGES = ROOT / "assets" / "images"
 PREVIEW = ROOT / "docs" / "screenshots" / "icon-preview.png"
 
 NIGHT = (10, 10, 10)  # Night bg #0A0A0A
-NIGHT_INK = (237, 237, 237)  # Night ink #EDEDED
 PAPER = (243, 240, 232)  # Paper bg #F3F0E8
-INK = (17, 17, 17)  # Paper ink #111111
-RED = (255, 45, 45)  # the one red signal #FF2D2D
 WHITE = (255, 255, 255)
 CLEAR = (0, 0, 0, 0)
 
 LAVA = (255, 90, 31)  # Paper protein lava #FF5A1F
-BLUSH = (255, 180, 200)  # habit pink #FFB4C8
 SS = 4  # supersample for smooth edges
 
-# Mochi, the mascot, in a 120-unit design box (same geometry as the approved mockup SVG).
-BODY = [((30, 62), (30, 38), (46, 26), (60, 26)), ((60, 26), (74, 26), (90, 38), (90, 62)),
-        ((90, 62), (90, 80), (78, 90), (60, 90)), ((60, 90), (42, 90), (30, 80), (30, 62))]
-DRIP = [((65, 86), (65, 95), (69, 98), (71.5, 98)), ((71.5, 98), (75, 98), (78, 94), (77, 83))]
-DROPLET = (72, 104, 2.8)  # a bead falling off the drip: reads as 'dripping', not 'balloon string'
-EYES = [(46, 52), (67, 52)]  # top-left of each 7x10 eye
-BLUSHES = [(42, 68), (78, 68)]
-CENTRE, EXTENT = (60, 66), 80  # bounding box centre and height of the drawing, in units
-
-
-def _bez(pts, n=24):
-    """Sample a quadratic or cubic Bezier segment into points."""
-    out = []
-    for i in range(n + 1):
-        t = i / n
-        if len(pts) == 3:
-            (a, b, c) = pts
-            out.append(tuple((1 - t) ** 2 * a[k] + 2 * (1 - t) * t * b[k] + t * t * c[k] for k in (0, 1)))
-        else:
-            (a, b, c, d) = pts
-            out.append(tuple((1 - t) ** 3 * a[k] + 3 * (1 - t) ** 2 * t * b[k]
-                             + 3 * (1 - t) * t * t * c[k] + t ** 3 * d[k] for k in (0, 1)))
-    return out
+# the mark on a 256 grid, as in src/ui/logo.ts
+DISC = (117.65, 156, 74)
+HOLE = (129.65, 149, 29)
+STEM = (167.35, 82, 45, 148)
+BAR = (43.65, 27, 168.7, 38)
+CENTRE, EXTENT = (128, 128.5), 203
 
 
 def mark(size: int, height_frac: float, bg, mono: bool = False) -> Image.Image:
-    """Mochi centred on `bg` (RGBA), `height_frac` of the canvas tall. `mono` = white silhouette
-    with the face cut out, for Android's themed icon (it tints the alpha only)."""
+    """The mark centred on `bg` (RGBA), `height_frac` of the canvas tall. `mono` = all white, for
+    Android's themed icon (it tints the alpha only)."""
     big = size * SS
-    img = Image.new("RGBA", (big, big), bg)
-    d = ImageDraw.Draw(img)
     u = big * height_frac / EXTENT
-    ox, oy = big / 2 - CENTRE[0] * u, big / 2 - CENTRE[1] * u
-    P = lambda x, y: (ox + x * u, oy + y * u)  # noqa: E731
-    body = WHITE if mono else LAVA
-    face = CLEAR if mono else INK + (255,)
-    d.polygon([P(*q) for seg in BODY for q in _bez(seg)], fill=body + (255,))
-    d.polygon([P(*q) for seg in DRIP for q in _bez(seg, 12)], fill=body + (255,))
-    dx, dy, dr = DROPLET
-    d.ellipse((*P(dx - dr, dy - dr), *P(dx + dr, dy + dr)), fill=body + (255,))
-    if not mono:
-        for bx, by in BLUSHES:
-            d.ellipse((*P(bx - 5, by - 3), *P(bx + 5, by + 3)), fill=BLUSH + (230,))
-    for ex, ey in EYES:
-        d.rounded_rectangle((*P(ex, ey), *P(ex + 7, ey + 10)), radius=2 * u, fill=face)
-    smile = [P(*q) for q in _bez(((55, 70), (60, 75), (65, 70)), 16)]
-    d.line(smile, fill=face, width=max(1, round(3 * u)), joint="curve")
-    for end in (smile[0], smile[-1]):  # round caps
-        r = 1.5 * u
-        d.ellipse((end[0] - r, end[1] - r, end[0] + r, end[1] + r), fill=face)
+    P = lambda x, y: (big / 2 + (x - CENTRE[0]) * u, big / 2 + (y - CENTRE[1]) * u)  # noqa: E731
+    disc = lambda x, y, r: (*P(x - r, y - r), *P(x + r, y + r))  # noqa: E731
+    rect = lambda x, y, w, h: (*P(x, y), *P(x + w, y + h))  # noqa: E731
+    letter = Image.new("L", (big, big), 0)
+    d = ImageDraw.Draw(letter)
+    d.ellipse(disc(*DISC), fill=255)
+    d.rectangle(rect(*STEM), fill=255)
+    d.ellipse(disc(*HOLE), fill=0)
+    bar = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(bar).rectangle(rect(*BAR), fill=255)
+    img = Image.new("RGBA", (big, big), bg)
+    img.paste((WHITE if mono else LAVA) + (255,), (0, 0), letter)
+    img.paste((WHITE if mono else PAPER) + (255,), (0, 0), bar)
     return img.resize((size, size), Image.LANCZOS)
 
 
@@ -129,16 +102,16 @@ def preview(fg: Image.Image, mono: Image.Image) -> None:
 def main() -> None:
     IMAGES.mkdir(parents=True, exist_ok=True)
     # iOS / legacy square icon (the OS rounds the corners)
-    mark(1024, 0.66, NIGHT + (255,)).save(IMAGES / "icon.png")
-    # adaptive: Mochi stays inside the 66 dp safe circle of the 108 dp canvas
-    fg = mark(1024, 0.5, CLEAR)
+    mark(1024, 0.6, NIGHT + (255,)).save(IMAGES / "icon.png")
+    # adaptive: the corners stay inside the 66 dp safe circle of the 108 dp canvas
+    fg = mark(1024, 0.43, CLEAR)
     fg.save(IMAGES / "android-icon-foreground.png")
     Image.new("RGB", (1024, 1024), NIGHT).save(IMAGES / "android-icon-background.png")
-    mono = mark(1024, 0.5, CLEAR, mono=True)
+    mono = mark(1024, 0.43, CLEAR, mono=True)
     mono.save(IMAGES / "android-icon-monochrome.png")
-    # splash: the same Mochi on cream (light) and black (dark); bg comes from app.json
-    mark(512, 0.62, CLEAR).save(IMAGES / "splash-icon.png")
-    mark(512, 0.62, CLEAR).save(IMAGES / "splash-icon-dark.png")
+    # splash: an empty plate (app.json has its colour); Android would show the launcher icon without
+    # an image, and the logo has to drop in from nothing (src/ui/LaunchIntro.tsx)
+    Image.new("RGBA", (512, 512), CLEAR).save(IMAGES / "splash-icon.png")
     mark(48, 0.78, NIGHT + (255,)).save(IMAGES / "favicon.png")
     preview(fg, mono)
 

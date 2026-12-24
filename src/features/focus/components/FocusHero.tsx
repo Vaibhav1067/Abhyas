@@ -20,7 +20,7 @@ const TOP_UNDER = 0.93;
 
 type Props = { timer: FocusState | null; view: FocusView | null; config: FocusConfig };
 
-/** The hourglass: focus pours lava into the tile, a break pours water; full = the phase is over. */
+/** The hourglass: focus drips lava into the tile, a break drips water; full = the phase is over. */
 export function FocusHero({ timer, view, config }: Props) {
   const { c } = useTheme();
   const phase = timer?.phase ?? 'focus';
@@ -42,6 +42,7 @@ export function FocusHero({ timer, view, config }: Props) {
         surfaceColor={rest ? c.waterSurface : undefined}
         sheenColor={rest ? c.waterSheen : undefined}
         blobs={view?.status === 'running' ? 3 : 1}
+        drips={view?.status === 'running'}
       />
       <View style={styles.top}>
         <Text variant="label" color={top} accessibilityLiveRegion="polite">

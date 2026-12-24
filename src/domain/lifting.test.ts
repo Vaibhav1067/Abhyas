@@ -8,6 +8,7 @@ import {
   previousFor,
   prFlags,
   restAfterTick,
+  restoreSets,
   type SetLike,
   volume,
   warmupSets,
@@ -275,6 +276,37 @@ describe('warmupSets', () => {
       { weightKg: 18, reps: 5 },
       { weightKg: 24, reps: 2 },
     ]);
+  });
+});
+
+describe('restoreSets', () => {
+  const kgs = (sessions: SetLike[][], target: number) =>
+    restoreSets(sessions, target).map((s) => s.weightKg);
+  it('puts back sets a shorter session left out', () => {
+    expect(
+      kgs(
+        [
+          [set(60, 8), set(70, 8)],
+          [set(60, 8), set(70, 8), set(80, 8)],
+        ],
+        3,
+      ),
+    ).toEqual([60, 70, 80]);
+  });
+  it('ignores an older session with other weights', () => {
+    expect(
+      kgs(
+        [
+          [set(65, 8), set(75, 8)],
+          [set(60, 8), set(70, 8), set(80, 8)],
+        ],
+        3,
+      ),
+    ).toEqual([65, 75]);
+  });
+  it('leaves a full session and no history alone', () => {
+    expect(kgs([[set(60, 8)], [set(60, 8), set(70, 8)]], 1)).toEqual([60]);
+    expect(kgs([], 3)).toEqual([]);
   });
 });
 

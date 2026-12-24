@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { PencilSimple, Plus, Star, Trash } from 'phosphor-react-native';
+import { Plus, Star, Trash } from 'phosphor-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,41 +66,22 @@ const RowSeparator = ({
   trailingItem?: Item;
 }) => (leadingItem?.kind === 'header' || trailingItem?.kind === 'header' ? null : <Separator />);
 
+/** Starring and editing a food are in the sheet a tap opens. */
 function FoodRowView({ food, onPick }: { food: FoodRow; onPick: (food: FoodRow) => void }) {
   const { c } = useTheme();
   const per100 = strings.fuel.per100(formatQty(food.proteinPer100g));
+  const label = [food.name, per100, food.isFavorite && strings.fuel.favourites];
   return (
     <Row
       title={food.name}
-      subtitle={food.isApprox ? `${per100} · ${strings.fuel.approx}` : per100}
+      accessibilityLabel={label.filter(Boolean).join(', ')}
       onPress={() => onPick(food)}
       trailing={
         <View style={styles.trailing}>
-          {food.isCustom ? (
-            <PressableScale
-              hitSlop={8}
-              accessibilityLabel={strings.fuel.editFood(food.name)}
-              onPress={() => router.push({ pathname: '/fuel/food', params: { id: food.id } })}
-              style={styles.iconBtn}
-            >
-              <PencilSimple size={20} weight="bold" color={c.ink2} />
-            </PressableScale>
-          ) : null}
-          <PressableScale
-            haptic
-            hitSlop={8}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: food.isFavorite }}
-            accessibilityLabel={
-              food.isFavorite
-                ? strings.fuel.unfavourite(food.name)
-                : strings.fuel.favourite(food.name)
-            }
-            onPress={() => attempt(() => setFavorite(food.id, !food.isFavorite))}
-            style={styles.iconBtn}
-          >
-            <Star size={20} weight="bold" color={food.isFavorite ? c.accent : c.ink2} />
-          </PressableScale>
+          {food.isFavorite ? <Star size={16} weight="bold" color={c.accent} /> : null}
+          <Text variant="label" color="ink2" tabular>
+            {per100}
+          </Text>
         </View>
       }
     />
@@ -121,19 +102,21 @@ export function AddFoodScreen() {
       : slotForHour(new Date().getHours()),
   );
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<FoodRow | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const sheet = useRef<SheetRef>(null);
   const [undo, setUndo] = useState<UndoState>(null);
   const clearUndo = useCallback(() => setUndo(null), []);
 
   const { settings } = useSettings();
   const { foods, loaded } = useFoods();
+  const picked = foods.find((f) => f.id === pickedId);
   const recentIds = useRecentFoodIds();
   const meals = useSavedMeals();
 
   const match = useMemo(() => (query.trim() ? matchFoodQuery(foods, query) : null), [foods, query]);
   // "150g paneer" → a new food called "paneer"
   const newFoodName = parseFoodQuery(query)?.query ?? query.trim();
+  const openNew = () => router.push({ pathname: '/fuel/food', params: { name: newFoodName } });
   const items = useMemo<Item[]>(() => {
     if (query.trim()) {
       // "2 eggs" lists eggs, not foods with a 2 in their name
@@ -183,7 +166,7 @@ export function AddFoodScreen() {
   }
 
   const onPick = useCallback((food: FoodRow) => {
-    setPicked(food);
+    setPickedId(food.id);
     sheet.current?.present();
   }, []);
 
@@ -275,22 +258,26 @@ export function AddFoodScreen() {
                 </View>
               </BentoTile>
             ) : null}
+          </View>
+        }
+        ListFooterComponent={
+          items.length ? (
             <PressableScale
               haptic
               accessibilityLabel={strings.fuel.newFood}
-              onPress={() => router.push({ pathname: '/fuel/food', params: { name: newFoodName } })}
+              onPress={openNew}
               style={[styles.newFood, { backgroundColor: c.tile }]}
             >
               <Plus size={18} weight="bold" color={c.ink} />
               <Text variant="verb">{strings.fuel.newFood}</Text>
             </PressableScale>
-          </View>
+          ) : undefined
         }
         ListEmptyComponent={
           loaded ? (
             <EmptyState
               note={query.trim() ? strings.fuel.noMatch : strings.fuel.noFoods}
-              onPress={() => router.push({ pathname: '/fuel/food', params: { name: newFoodName } })}
+              onPress={openNew}
             />
           ) : undefined
         }
@@ -301,6 +288,12 @@ export function AddFoodScreen() {
             key={picked.id}
             food={picked}
             macros={settings.macros}
+            onFavourite={() => attempt(() => setFavorite(picked.id, !picked.isFavorite))}
+            onEdit={
+              picked.isCustom
+                ? () => router.push({ pathname: '/fuel/food', params: { id: picked.id } })
+                : undefined
+            }
             onAdd={(servingId, quantity) => {
               sheet.current?.dismiss();
               const id = attempt(() =>
@@ -329,6 +322,7 @@ const styles = StyleSheet.create({
   match: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', gap: space.xs },
   matchName: { flex: 1 },
   newFood: {
+    marginTop: space.md,
     minHeight: 48,
     borderRadius: 16,
     borderCurve: 'continuous',
@@ -338,6 +332,5 @@ const styles = StyleSheet.create({
     gap: space.xs,
     alignSelf: 'flex-start',
   },
-  trailing: { flexDirection: 'row', alignItems: 'center', gap: space.xxs },
-  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
 });

@@ -15,6 +15,7 @@ import { useUiStore } from '@/store/ui';
 import { strings } from '@/strings';
 import { fontAssets } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+import { LaunchIntro } from '@/ui/LaunchIntro';
 import { Text } from '@/ui/Text';
 import { useWidgetRefresh } from '@/widgets/refresh';
 
@@ -44,13 +45,10 @@ function Root() {
   useEffect(() => {
     if (loaded) setThemePref(settings.theme);
   }, [loaded, settings.theme, setThemePref]);
-  // keep the splash up until the stored theme is applied, so a Night user never sees Paper flash
+  // the splash stays up until the stored theme is applied, so a Night user never sees Paper flash
   const ready = loaded && themeLoaded;
   useReminderSync(ready && settings.onboarded);
   useWidgetRefresh();
-  useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
   const { autoBackup, lastAutoBackupAt, onboarded } = settings;
   useEffect(() => {
     if (loaded) void runAutoBackup({ autoBackup, lastAutoBackupAt, onboarded });
@@ -58,24 +56,26 @@ function Root() {
   if (!ready) return null;
 
   return (
-    <BottomSheetModalProvider>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
-        {/* first run: onboarding only; afterwards it is gone (Reset all data brings it back) */}
-        <Stack.Protected guard={settings.onboarded}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="settings" />
-          <Stack.Screen name="fuel" />
-          <Stack.Screen name="train" />
-          <Stack.Screen name="code" />
-          <Stack.Screen name="plan" />
-          <Stack.Screen name="insights" />
-          <Stack.Screen name="gallery" />
-        </Stack.Protected>
-        <Stack.Protected guard={!settings.onboarded}>
-          <Stack.Screen name="onboarding" />
-        </Stack.Protected>
-      </Stack>
-    </BottomSheetModalProvider>
+    <LaunchIntro>
+      <BottomSheetModalProvider>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+          {/* first run: onboarding only; afterwards it is gone (Reset all data brings it back) */}
+          <Stack.Protected guard={settings.onboarded}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="settings" />
+            <Stack.Screen name="fuel" />
+            <Stack.Screen name="train" />
+            <Stack.Screen name="code" />
+            <Stack.Screen name="plan" />
+            <Stack.Screen name="insights" />
+            <Stack.Screen name="gallery" />
+          </Stack.Protected>
+          <Stack.Protected guard={!settings.onboarded}>
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+        </Stack>
+      </BottomSheetModalProvider>
+    </LaunchIntro>
   );
 }
 
@@ -98,7 +98,7 @@ export default function RootLayout() {
   const db = useDatabase();
   const fontsDone = loaded || !!error;
   const dbDone = db.ready || !!db.error;
-  // on success Root hides the splash once settings and theme are in; on a DB error it is ours to hide
+  // on success LaunchIntro hides the splash; on a DB error it is ours to hide
   useEffect(() => {
     if (fontsDone && db.error) void SplashScreen.hideAsync();
   }, [fontsDone, db.error]);

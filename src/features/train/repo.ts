@@ -330,6 +330,8 @@ export type DoneSetRow = SetRow & {
   programDayId: string | null;
   exerciseId: string;
   primaryMuscle: string;
+  /** muscles that helped */
+  helpers: string[];
   type: string;
   isPr: boolean;
 };
@@ -355,6 +357,7 @@ export function useDoneSets(from: DayKey): DoneSetRow[] {
         programDayId: workouts.programDayId,
         exerciseId: exercises.id,
         primaryMuscle: exercises.primaryMuscle,
+        helpers: exercises.secondaryMuscles,
         type: exercises.type,
       })
       .from(sets)
@@ -534,6 +537,9 @@ export const startWorkout = (programDayId: string | null, prefs: ops.StartPrefs)
   const now = Date.now();
   return ops.startWorkout(db, { programDayId, now, day: dayKey(now), prefs });
 };
+export type { PlannedSet, PreviewExercise } from './ops';
+export const previewWorkout = (programDayId: string, prefs: ops.StartPrefs) =>
+  ops.previewWorkout(db, { programDayId, now: Date.now(), prefs });
 export const updateSet = (id: string, patch: ops.SetPatch) => ops.updateSet(db, id, patch);
 export const setCompleted = (id: string, done: boolean) => ops.setCompleted(db, id, done);
 export const duplicateSet = (weId: string, setId?: string) => ops.duplicateSet(db, weId, setId);
